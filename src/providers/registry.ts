@@ -14,8 +14,6 @@ import { getRepositories } from '@/db';
 import { getEmailProvider } from '@/email/registry';
 import { createPriceDropObserver } from '@/watches/price-drop-observer';
 import { createKiwiCachedFlightProvider } from './flights/kiwi-cached';
-import { MCP_DEFAULT_REFRESH_BUDGET } from './mcp/constants';
-import { readRefreshBudget } from './mcp/purpose';
 import { createSnapshotFlightProvider } from './flights/liteapi-snapshot';
 import { createMockFlightProvider } from './flights/mock';
 import { createSnapshotHotelProvider } from './hotels/liteapi';
@@ -246,10 +244,7 @@ function resolveFlightProvider(env: Env): FlightProvider {
     return createKiwiCachedFlightProvider(
       {
         dailyBudget: env.KIWI_MCP_DAILY_BUDGET,
-        refreshDailyBudget: readRefreshBudget(
-          process.env['KIWI_REFRESH_DAILY_BUDGET'],
-          MCP_DEFAULT_REFRESH_BUDGET,
-        ),
+        refreshDailyBudget: env.KIWI_REFRESH_DAILY_BUDGET,
       },
       {
         // A price is observed only when this read path really called the MCP.

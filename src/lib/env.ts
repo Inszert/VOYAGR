@@ -115,6 +115,11 @@ const envSchema = z.object({
    */
   KIWI_MCP_DAILY_BUDGET: z.coerce.number().int().min(1).max(100000).default(200),
   /**
+   * The calls the worker's background refresh may spend per UTC day, separately from the web's
+   * budget. 0 stops the refresh spending any; the web's lookups are unaffected.
+   */
+  KIWI_REFRESH_DAILY_BUDGET: z.coerce.number().int().min(0).max(100000).default(60),
+  /**
    * Offer the runtime API/MOCK switch.
    *
    * Deliberately optional rather than defaulted: unset means "on outside
