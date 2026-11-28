@@ -171,3 +171,9 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Single-flight is in `KiwiMcpClient.callTool`, keyed on purpose, tool and key-sorted arguments, so it holds for every caller; `KiwiReadPath` already shared one lookup per key and keeps doing so.
 - `DayPriceDeps.admit` may now return a promise.
 - `DISCOVERY_REFRESH_ENABLED` is already `booleanish.default(false)`; not edited.
+
+## 2026-11-29 Explore page budgets and the month calendar
+- Budgets: stage 4 s (unchanged); every extra (imagery, stay links, signed-in trips, hub saving, month strip) 1.5 s each, run in parallel, so the page is at most 5.5 s when cold and about 1.5 s warm. Parallel rather than sequential so the extras cost the page their maximum, not their sum.
+- The page never starts a Kiwi call for the month strip: `DayPriceDeps.storedOnly` reads the cache and throws inside the read-through loader instead of calling the provider. A stale entry is served as it is.
+- Gap, not invented: there is no queue job that refreshes day-prices (the `cache.refresh` job covers discovery snapshots only). A month missing from storage is therefore filled only when somebody opens the calendar API (`/api/price-calendar`) or the destination page. The page says "Some month prices are not available yet. Try again in a moment." (one line, `role=status`) rather than "being checked", because nothing is checking in the background. A `calendar.refresh` job is the follow-up if the strip should fill itself.
+- A deadline or a failed read of the strip shows the same single line; the strip itself is hidden when no day is priced (existing behaviour).
