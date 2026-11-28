@@ -96,6 +96,9 @@ async function admitFromSharedBudget(): Promise<boolean> {
   return (await globalThis.__voyagrDayPriceBudget.take()).allowed;
 }
 
+/** The reason on a month a stored-only read found nothing for. */
+export const STORED_ONLY_REASON = 'Some month prices are not stored yet.';
+
 export interface DayPriceDeps {
   /**
    * Asked before a cache miss goes to the provider. Defaults to the shared
@@ -103,6 +106,12 @@ export interface DayPriceDeps {
    * budget unless it passes one.
    */
   readonly admit?: () => boolean | Promise<boolean>;
+  /**
+   * Read what is stored and never ask the provider: a miss is an empty month with
+   * `STORED_ONLY_REASON`, and a stale entry is served as it is. For a page render,
+   * which must not spend Kiwi calls or wait on them.
+   */
+  readonly storedOnly?: boolean;
   readonly flights?: FlightProvider;
   readonly store?: CacheStore;
   readonly pool?: LimiterPool;
@@ -458,6 +467,11 @@ export async function loadMonthDayPrices(
         staleMs: DAY_PRICES_STALE_MS,
         now,
         load: async () => {
+          if (deps.storedOnly) {
+            throw new AppError('DEPENDENCY_UNAVAILABLE', 'Stored-only read: no provider call', {
+              publicMessage: STORED_ONLY_REASON,
+            });
+          }
           const admit = deps.admit ?? (deps.store ? undefined : admitFromSharedBudget);
           if (admit && !(await admit())) {
             throw new AppError('RATE_LIMITED', 'Day-price load budget spent', {
@@ -470,6 +484,7 @@ export async function loadMonthDayPrices(
       },
     );
 
+    if (read.value === null && deps.storedOnly) return empty(STORED_ONLY_REASON);
     if (read.value === null) {
       log.warn({ month: query.month, err: read.error }, 'day prices could not be loaded');
       return empty('Prices for this month could not be loaded. Try again in a moment.');
@@ -509,7 +524,10 @@ export async function loadMonthDayPrices(
       oneWayOptions,
       passengers,
       loadedAt: read.observedAt,
-      reason: read.error ? 'Showing earlier prices; they could not be refreshed.' : null,
+      reason:
+        read.error && !deps.storedOnly
+          ? 'Showing earlier prices; they could not be refreshed.'
+          : null,
     };
   } catch (error) {
     // Registry or store trouble is a missing price, never a broken page.

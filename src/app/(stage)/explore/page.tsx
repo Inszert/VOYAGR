@@ -28,7 +28,8 @@ import { withDeadlineOr } from '@/lib/deadline';
 import { findHubSaving } from '@/search/hub-saving';
 import { SearchResults } from '@/components/search/search-results';
 import { WhatToDo } from '@/components/search/what-to-do';
-import { FlexDatesSection } from '@/components/search/flex-dates-section';
+import { FlexDatesSection, loadFlexForTrip } from '@/components/search/flex-dates-section';
+import { loadExploreFlex } from '@/search/explore-flex';
 import { SaveSearchForm } from '@/components/watches/save-search-form';
 import { saveSearchAction } from '@/app/actions/watches';
 import { firstValues, loadStagePage } from '@/discovery/load-stage';
@@ -57,6 +58,9 @@ import {
  * search has run, then steps down so the results - the thing just asked for -
  * start above the fold's second screen rather than below a planet.
  */
+
+/** What each extra (imagery, stay links, trips, hub saving, month prices) may take, side by side. */
+const EXTRAS_BUDGET_MS = 1500;
 
 export const metadata: Metadata = {
   title: 'Explore',
@@ -169,45 +173,80 @@ export default async function ExplorePage({
     );
   }
 
-  // Decoration and extras never hold the page: each has its own short clock.
-  const images = (
-    await withDeadlineOr(
+  /*
+   * Decoration and extras never hold the page. They run side by side, each on its own clock
+   * (EXTRAS_BUDGET_MS), so the slowest of them costs the page that much once, after the stage's
+   * own 4 s - never the sum. None of them may reach Kiwi: the month strip reads stored prices only.
+   */
+  const topTrip = page.outcome?.results[0]?.candidate;
+  const strip = page.outcome
+    ? flexTrip(values, page.outcome, page.outcome.diagnostics.plan.currency)
+    : null;
+  const [imagesRead, stayLinks, planTrips, hubSaving, flexRead] = await Promise.all([
+    withDeadlineOr(
       resolveImagery(stage.cards.map((card) => card.point.destination)),
-      1500,
+      EXTRAS_BUDGET_MS,
       'imagery',
       new Map<string, never>(),
-    )
-  ).value;
-  // Only trips with no priced stay get one; see `loadStayLinksForTrips`.
-  const stayLinks = page.outcome
-    ? (
-        await withDeadlineOr(
-          loadStayLinksForTrips(
-            [...page.outcome.results, ...page.outcome.nearMisses].map((trip) => trip.candidate),
-            (await getActiveDataSource()).effective,
+    ).then((read) => read.value),
+    // Only trips with no priced stay get one; see `loadStayLinksForTrips`.
+    page.outcome
+      ? withDeadlineOr(
+          getActiveDataSource().then((source) =>
+            loadStayLinksForTrips(
+              [...page.outcome!.results, ...page.outcome!.nearMisses].map((trip) => trip.candidate),
+              source.effective,
+            ),
           ),
-          1500,
+          EXTRAS_BUDGET_MS,
           'stay links',
           undefined,
-        )
-      ).value
-    : undefined;
+        ).then((read) => read.value)
+      : Promise.resolve(undefined),
+    // "Add to my plan" is offered only to somebody signed in, with their own trips to choose from.
+    page.outcome
+      ? withDeadlineOr(
+          getCurrentUser().then(async (user) =>
+            user
+              ? (await getRepositories().trips.listForUser(user.id)).map((trip) => ({
+                  id: trip.id,
+                  name: trip.name,
+                }))
+              : null,
+          ),
+          EXTRAS_BUDGET_MS,
+          'trips',
+          null,
+        ).then((read) => read.value)
+      : Promise.resolve(null),
+    // A cheaper nearby airport, from stored prices only: this render never asks the MCP.
+    topTrip
+      ? withDeadlineOr(
+          findHubSaving({
+            origin: topTrip.origin,
+            destination: topTrip.destination,
+            departureDate: topTrip.dates.departureDate,
+            returnDate: topTrip.dates.returnDate,
+            adults: topTrip.passengers,
+            currency: topTrip.flight.price.currency,
+            requestedFlightMinor: topTrip.flight.price.amount,
+            offers: getRepositories().kiwiOffers,
+          }),
+          EXTRAS_BUDGET_MS,
+          'hub saving',
+          null,
+        ).then((read) => read.value)
+      : Promise.resolve(null),
+    // Month prices: stored only, bounded, and at most one line when any is missing.
+    loadExploreFlex(strip ? () => loadFlexForTrip(strip, { storedOnly: true }) : null),
+  ]);
+  const images = imagesRead;
   const query = new URLSearchParams(
     Object.entries(values).filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string',
     ),
   ).toString();
 
-  // "Add to my plan" is offered only to somebody signed in, with their own trips to choose from.
-  const user = page.outcome ? await getCurrentUser() : null;
-  const planTrips = user
-    ? (
-        await withDeadlineOr(getRepositories().trips.listForUser(user.id), 1500, 'trips', [])
-      ).value.map((trip) => ({
-        id: trip.id,
-        name: trip.name,
-      }))
-    : null;
   const countries = new Map<string, string>();
   if (page.outcome) {
     for (const trip of [...page.outcome.results, ...page.outcome.nearMisses]) {
@@ -216,21 +255,6 @@ export default async function ExplorePage({
       if (name) countries.set(code, name);
     }
   }
-
-  // A cheaper nearby airport, from stored prices only: this render never asks the MCP.
-  const topTrip = page.outcome?.results[0]?.candidate;
-  const hubSaving = topTrip
-    ? await findHubSaving({
-        origin: topTrip.origin,
-        destination: topTrip.destination,
-        departureDate: topTrip.dates.departureDate,
-        returnDate: topTrip.dates.returnDate,
-        adults: topTrip.passengers,
-        currency: topTrip.flight.price.currency,
-        requestedFlightMinor: topTrip.flight.price.amount,
-        offers: getRepositories().kiwiOffers,
-      }).catch(() => null)
-    : null;
 
   const railCards = stage.cards.map((card) => ({
     ...card,
@@ -512,14 +536,20 @@ export default async function ExplorePage({
                   </Suspense>
                 )}
                 basePath="/explore"
-                flexStrip={(() => {
-                  const trip = flexTrip(
-                    values,
-                    page.outcome,
-                    page.outcome.diagnostics.plan.currency,
-                  );
-                  return trip ? <FlexDatesSection {...trip} /> : null;
-                })()}
+                flexStrip={
+                  strip ? (
+                    <>
+                      {flexRead.flex ? (
+                        <FlexDatesSection {...strip} preloaded={flexRead.flex} />
+                      ) : null}
+                      {flexRead.note ? (
+                        <p role="status" className="text-ink-muted text-sm">
+                          {flexRead.note}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null
+                }
                 saveSearch={
                   <SaveSearchForm
                     query={query}

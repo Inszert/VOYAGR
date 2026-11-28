@@ -31,7 +31,10 @@ export interface FlexDatesSectionProps extends FlexDatesTrip {
 }
 
 /** The strip's data, or null when the window is off or the trip is not a trip. */
-export async function loadFlexForTrip(trip: FlexDatesTrip): Promise<FlexDates | null> {
+export async function loadFlexForTrip(
+  trip: FlexDatesTrip,
+  options: { readonly storedOnly?: boolean } = {},
+): Promise<FlexDates | null> {
   const windowDays = getEnv().FLEX_DAYS;
   if (windowDays === 0 || trip.returnDate <= trip.departureDate) return null;
 
@@ -41,6 +44,7 @@ export async function loadFlexForTrip(trip: FlexDatesTrip): Promise<FlexDates | 
     {
       flights: getProviderRegistry(source).flights,
       today: new Date().toISOString().slice(0, 10),
+      ...(options.storedOnly ? { storedOnly: true } : {}),
     },
   );
 }
