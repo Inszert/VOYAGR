@@ -1,6 +1,7 @@
 import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
 import { getRepositories } from '@/db';
+import { checkSchema } from '@/db/schema-check';
 import { createQueueDriver } from '@/queue';
 import { createCacheRefreshHandler, startCacheRefresh } from '@/cache/refresh';
 import { createFlightsRefreshHandler } from '@/liteapi-snapshot/flights-job';
@@ -166,6 +167,16 @@ export async function runWorkerProcess(): Promise<void> {
     log.warn(
       'QUEUE_DRIVER=memory: this worker has its own in-process queue and shares nothing with the web server. Set QUEUE_DRIVER=bullmq.',
     );
+  }
+
+  // A worker on a database without its tables fails every job one at a time. Say so once and stop.
+  const schema = await checkSchema();
+  if (schema && schema.missing.length > 0) {
+    log.error(
+      { database: schema.database, schema: schema.schema, missing: schema.missing },
+      'database is missing tables the migrations create; refusing to start',
+    );
+    process.exit(1);
   }
 
   const worker = await startWorker();

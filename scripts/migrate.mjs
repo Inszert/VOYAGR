@@ -60,6 +60,17 @@ async function main() {
     return;
   }
 
+  // Every table any migration creates, read from the files themselves.
+  const required = new Set();
+  for (const file of files) {
+    const text = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
+    for (const m of text.matchAll(
+      /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?(\w+)"?/gi,
+    )) {
+      required.add(m[1]);
+    }
+  }
+
   let count = 0;
 
   for (const file of files) {
@@ -88,6 +99,37 @@ async function main() {
   }
 
   console.log(count === 0 ? 'Schema already up to date.' : `Applied ${count} migration(s).`);
+  await verifySchema([...required].sort());
+}
+
+/**
+ * schema_migrations says a file ran, not that its tables exist. Check the tables, and say which
+ * database and schema were looked at. Never prints the URL, host or password.
+ */
+async function verifySchema(required) {
+  const { rows: info } = await pool.query(
+    `SELECT current_database() AS db, current_user AS usr, current_schema() AS sch,
+            current_setting('search_path') AS sp,
+            (SELECT count(*) FROM schema_migrations) AS migrations`,
+  );
+  const i = info[0];
+  console.log(
+    `database=${i.db} user=${i.usr} schema=${i.sch} search_path=${i.sp} schema_migrations=${i.migrations}`,
+  );
+
+  const probes = required.map((_, n) => `to_regclass($${n + 1}) AS t${n}`).join(', ');
+  const { rows } = await pool.query(
+    `SELECT ${probes}`,
+    required.map((name) => `public.${name}`),
+  );
+  const missing = required.filter((_, n) => rows[0][`t${n}`] == null);
+
+  if (missing.length > 0) {
+    console.error(`MISSING TABLES (${missing.length}): ${missing.join(', ')}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`Verified: all ${required.length} tables exist.`);
 }
 
 try {

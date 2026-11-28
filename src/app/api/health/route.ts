@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { checkDatabaseHealth } from '@/db';
+import { checkSchema } from '@/db/schema-check';
 import { getCapabilities } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
 import { toLogPayload, toProblemDetails } from '@/lib/errors';
@@ -40,7 +41,26 @@ export async function GET() {
     // not make the service unhealthy. Only a configured-but-unreachable database
     // degrades it.
     const databaseDegraded = database.configured && !database.reachable;
-    const status = databaseDegraded || !providerSummary.healthy ? 'degraded' : 'ok';
+
+    // Only worth asking once the database answers. Missing tables degrade the status; they never
+    // crash the server. The names are table names, not secrets.
+    let schema: string | null = null;
+    if (database.configured && database.reachable) {
+      try {
+        const checked = await checkSchema();
+        schema = !checked
+          ? null
+          : checked.missing.length > 0
+            ? `missing:[${checked.missing.join(',')}]`
+            : 'ok';
+      } catch (error) {
+        log.error(toLogPayload(error), 'schema check failed');
+        schema = 'unchecked';
+      }
+    }
+    const schemaDegraded = schema !== null && schema !== 'ok';
+    const status =
+      databaseDegraded || schemaDegraded || !providerSummary.healthy ? 'degraded' : 'ok';
 
     return NextResponse.json(
       {
@@ -59,6 +79,7 @@ export async function GET() {
         database: {
           configured: database.configured,
           reachable: database.reachable,
+          schema,
         },
         providers: Object.fromEntries(
           Object.entries(providers).map(([kind, health]) => [
