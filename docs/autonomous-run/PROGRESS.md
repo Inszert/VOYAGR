@@ -68,3 +68,17 @@ Checked in Chrome at 1440, 768 and 390 on a throwaway preview page of each state
 - `npx playwright test --workers=4` (production build, chrome), full suite on 0feec60: 298 passed, 1 failed, 1 skipped. Failing: mobile "the trip summary on a phone" (4 s page budget under load). Alone with --workers=1 --repeat-each=3: 3 passed.
 - Real searches (local dev server, port 3300): VIE to AYT 12 to 19 Dec, first load "Live prices did not load in time" (about 11 s); second and third loads "51 trips match". VIE to Anywhere without a country: asks for a country.
 - Real Kiwi call (direct, 1 call): VIE to AYT 12 to 19 Dec returned 15 offers in 823 ms.
+
+## Big task (started 2026-11-29): real prices, airports, multi-place search, Explore and landing redesign
+Status per acceptance item (ticked only after a real run):
+- [ ] Job 1 real prices: start check for missing tables (partly done in 788d4f1); shared Kiwi budget across web and worker (not done: budget is in process memory); 429 backoff with jitter and retry-after (not done); page never blocks more than a few seconds (partly: 4 s stage deadline, 6c8ca6a); local memory mode (done, 6c8ca6a); real searches VIE to Anywhere, VIE to AYT, VIE to MLA, KSC to Anywhere with numbers (not done).
+- [ ] Job 2 full airport catalogue from a free open dataset, generated and committed; KSC, TAT, DEB, BTS, BUD, VIE found by IATA, city, name and country (not started; current list is about 330 hard-coded places).
+- [ ] Job 3 several places in From and To, options first sorted by price, explorer below, greyed unpriced rows, keyboard, mobile and URL restore, real multi-origin run (not started).
+- [ ] Job 4 Explore redesign with tokens, globe, cards, filters, form, states; screenshots at 1440, 1024, 768, 390 (not started).
+- [ ] Job 5 landing page redesign; Lighthouse mobile 90 or the real number (not started).
+- [ ] typecheck, lint, unit tests, e2e at 4 workers, production build with FLIGHT_PROVIDER=kiwi-mcp (last full e2e on main: one timing-dependent failure, the phone trip summary).
+- [ ] Reviewer subagent final pass with no defects (not started).
+- [ ] PROGRESS.md, DECISIONS.md, HANDOFF.md with the exact Railway steps (this section is the start).
+
+Open problems: production Explore returns 3 trips with "Too many requests" repeated; the source (our limiter or Kiwi) is not yet identified. A blank To runs no search. Kosice (KSC) is not in the catalogue. Production tables missing: Railway steps are in HANDOFF.md (5d02000).
+Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiwi) and log it with the limiter name, calls used, budget left and retry-after.
