@@ -282,8 +282,19 @@ export class KiwiReadPath {
     });
 
     if (!called.ok) {
-      log.warn({ code: called.error.code }, 'kiwi lookup failed; serving stored value if any');
-      return this.fallback(cached, row, called.error);
+      const result = this.fallback(cached, row, called.error);
+      const serving =
+        result.status === 'no_data'
+          ? 'nothing stored to serve'
+          : `serving the stored value, ${result.label}`;
+      // A spent refresh budget has already said so once; it does not get a line per lookup.
+      const spent = called.error.context['budgetSpent'] === 'refresh';
+      (spent ? log.debug : log.warn).call(
+        log,
+        { code: called.error.code, reason: called.error.message, ageMs: result.ageMs },
+        `kiwi lookup failed (${called.error.code}: ${called.error.message.replace(/\.$/, '')}); ${serving}`,
+      );
+      return result;
     }
 
     const stored: Stored = {

@@ -52,7 +52,7 @@ const envSchema = z.object({
    * schedules no round at all: not the interval, not the start-up round, not the 00:00 UTC
    * rollover round. Places pre-warming (Wikidata) is a separate schedule and is unaffected.
    */
-  DISCOVERY_REFRESH_ENABLED: booleanish.default(true),
+  DISCOVERY_REFRESH_ENABLED: booleanish.default(false),
   /**
    * How often the worker pre-warms things to do for the catalogue, in hours.
    *

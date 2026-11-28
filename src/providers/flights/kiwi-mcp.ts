@@ -249,6 +249,20 @@ export interface UnusableAnswer {
   readonly detail?: string;
 }
 
+/** The log line's own words for a failed answer, so it reads without its fields. */
+export function describeUnusable(failure: UnusableAnswer, bytes: number): string {
+  switch (failure.failed) {
+    case 'server_error':
+      return /something went wrong/i.test(failure.detail ?? '')
+        ? 'server said something went wrong (no itineraries)'
+        : `server said an error (no itineraries): ${(failure.detail ?? '').slice(0, 80)}`;
+    case 'not_json':
+      return `answer is not JSON (${bytes} bytes)`;
+    case 'unrecognised':
+      return `answer has an unexpected shape (${failure.detail ?? 'unknown field'})`;
+  }
+}
+
 export function parseSearchFlight<T>(
   text: string,
   observedAt: string,
@@ -294,6 +308,8 @@ export interface KiwiMcpOptions {
   readonly client?: McpClient;
   /** Calls per UTC day, from `KIWI_MCP_DAILY_BUDGET`. */
   readonly dailyBudget?: number;
+  /** Calls per UTC day for the background refresh, from `KIWI_REFRESH_DAILY_BUDGET`. */
+  readonly refreshDailyBudget?: number;
   readonly now?: () => Date;
 }
 
@@ -318,7 +334,12 @@ export class KiwiMcpFlightProvider implements FlightProvider {
     this.now = options.now ?? (() => new Date());
     this.client =
       options.client ??
-      createMcpClient({ dailyBudget: options.dailyBudget ?? MCP_DEFAULT_DAILY_BUDGET });
+      createMcpClient({
+        dailyBudget: options.dailyBudget ?? MCP_DEFAULT_DAILY_BUDGET,
+        ...(options.refreshDailyBudget !== undefined
+          ? { refreshDailyBudget: options.refreshDailyBudget }
+          : {}),
+      });
   }
 
   async checkHealth(_options?: ProviderRequestOptions): Promise<ProviderHealth> {
@@ -411,6 +432,7 @@ export class KiwiMcpFlightProvider implements FlightProvider {
         return ok(parsed.items);
       }
 
+      const said = describeUnusable(parsed, text.length);
       const fields = {
         reason: parsed.failed,
         detail: parsed.detail,
@@ -419,10 +441,16 @@ export class KiwiMcpFlightProvider implements FlightProvider {
         snippet: text.slice(0, 200),
       };
       if (parsed.failed === 'server_error' && attempt < KIWI_ANSWER_ATTEMPTS) {
-        log.warn(fields, 'kiwi answer not usable; asking again');
+        log.warn(
+          fields,
+          `kiwi answer unusable: ${said} (attempt ${attempt} of ${KIWI_ANSWER_ATTEMPTS}, asking again)`,
+        );
         continue;
       }
-      log.warn(fields, 'kiwi answer not usable');
+      log.warn(
+        fields,
+        `kiwi answer unusable: ${said} (attempt ${attempt} of ${KIWI_ANSWER_ATTEMPTS}, giving up)`,
+      );
       return err(new AppError('PROVIDER_ERROR', 'Kiwi returned an unrecognised response.'));
     }
   }

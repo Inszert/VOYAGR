@@ -30,3 +30,17 @@ export const MCP_CIRCUIT_OPEN_MS = 60_000;
 
 /** Used when KIWI_MCP_DAILY_BUDGET is not set (env.ts holds the same default). */
 export const MCP_DEFAULT_DAILY_BUDGET = 200;
+
+/**
+ * The budget rule, in one place.
+ *
+ * Two budgets, counted per process and per UTC day, never shared:
+ *  - web: lookups made on behalf of a person (`MCP_DEFAULT_DAILY_BUDGET`, `KIWI_MCP_DAILY_BUDGET`);
+ *  - refresh: the worker's background cache refresh (`MCP_DEFAULT_REFRESH_BUDGET`,
+ *    `KIWI_REFRESH_DAILY_BUDGET`). A call made inside `runAsRefresh` spends this one and only this.
+ * One destination search is about 224 calls at one call a second, so an unbounded refresh would
+ * empty the web's allowance in under four minutes. When the refresh budget is spent the refresh
+ * stops: one log line for the day, every later refresh call is refused without a line, and web
+ * lookups carry on untouched. Pacing (`MCP_MIN_INTERVAL_MS`) applies to both, per process.
+ */
+export const MCP_DEFAULT_REFRESH_BUDGET = 60;

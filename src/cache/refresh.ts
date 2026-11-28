@@ -2,6 +2,7 @@ import type { IsoDate } from '@/core/trip/types';
 import type { DiscoverySource } from '@/discovery/snapshot';
 import { getDiscoverySource } from '@/discovery/snapshot';
 import { isThingsToDoFresh, warmThingsToDo } from '@/discovery/things-to-do';
+import { runAsRefresh } from '@/providers/mcp/purpose';
 import { getLogger } from '@/lib/logger';
 import type { Job, QueueDriver } from '@/queue/types';
 import { resolveDestinationGeo } from '@/search/destination-names';
@@ -108,7 +109,10 @@ export function createCacheRefreshHandler(dependencies: CacheRefreshDependencies
     }
 
     const discovery = dependencies.discovery ?? getDiscoverySource();
-    const refreshed = await discovery.refresh({ ...target.input(todayOf(now())), source: 'api' });
+    // Calls made from here spend the refresh budget, never the web's (see providers/mcp/constants).
+    const refreshed = await runAsRefresh(() =>
+      discovery.refresh({ ...target.input(todayOf(now())), source: 'api' }),
+    );
 
     log.info({ targetId: target.id, refreshed }, 'cache target refreshed');
   };

@@ -91,7 +91,7 @@ describe('parseEnv', () => {
   });
 
   it('keeps the discovery refresh on unless it is switched off', () => {
-    expect(parseEnv({}).DISCOVERY_REFRESH_ENABLED).toBe(true);
+    expect(parseEnv({}).DISCOVERY_REFRESH_ENABLED).toBe(false);
     expect(parseEnv({ DISCOVERY_REFRESH_ENABLED: 'false' }).DISCOVERY_REFRESH_ENABLED).toBe(false);
     expect(parseEnv({ DISCOVERY_REFRESH_ENABLED: '0' }).DISCOVERY_REFRESH_ENABLED).toBe(false);
     expect(parseEnv({ DISCOVERY_REFRESH_ENABLED: 'true' }).DISCOVERY_REFRESH_ENABLED).toBe(true);

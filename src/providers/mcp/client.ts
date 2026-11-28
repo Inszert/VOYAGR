@@ -14,11 +14,13 @@ import {
   MCP_CIRCUIT_FAILURE_THRESHOLD,
   MCP_CIRCUIT_OPEN_MS,
   MCP_DEFAULT_DAILY_BUDGET,
+  MCP_DEFAULT_REFRESH_BUDGET,
   MCP_JITTER_FRACTION,
   MCP_MAX_CONCURRENT,
   MCP_MAX_RETRIES,
   MCP_MIN_INTERVAL_MS,
 } from './constants';
+import { currentMcpPurpose, type McpPurpose } from './purpose';
 
 /**
  * A small, reusable MCP caller.
@@ -55,6 +57,8 @@ export interface McpClientOptions {
   readonly circuitOpenMs?: number;
   /** Calls (attempts, not logical requests) allowed per UTC day. */
   readonly dailyBudget?: number;
+  /** Calls per UTC day for the worker's background refresh; separate from `dailyBudget`. */
+  readonly refreshDailyBudget?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
@@ -118,6 +122,7 @@ class KiwiMcpClient implements McpClient {
   private readonly failureThreshold: number;
   private readonly circuitOpenMs: number;
   private readonly dailyBudget: number;
+  private readonly refreshDailyBudget: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly random: () => number;
@@ -136,6 +141,8 @@ class KiwiMcpClient implements McpClient {
 
   private budgetDay = '';
   private budgetUsed = 0;
+  private refreshBudgetUsed = 0;
+  private refreshStopLogged = false;
 
   constructor(options: McpClientOptions) {
     this.transportFactory = options.transportFactory ?? defaultTransport;
@@ -147,6 +154,7 @@ class KiwiMcpClient implements McpClient {
     this.failureThreshold = options.circuitFailureThreshold ?? MCP_CIRCUIT_FAILURE_THRESHOLD;
     this.circuitOpenMs = options.circuitOpenMs ?? MCP_CIRCUIT_OPEN_MS;
     this.dailyBudget = options.dailyBudget ?? MCP_DEFAULT_DAILY_BUDGET;
+    this.refreshDailyBudget = options.refreshDailyBudget ?? MCP_DEFAULT_REFRESH_BUDGET;
     this.now = options.now ?? (() => Date.now());
     this.sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
     this.random = options.random ?? Math.random;
@@ -162,11 +170,18 @@ class KiwiMcpClient implements McpClient {
       return err(new AppError('PROVIDER_UNAVAILABLE', CIRCUIT_OPEN_MESSAGE));
     }
 
+    const purpose = currentMcpPurpose();
     let lastError: unknown;
     for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
-      if (!this.spendBudget()) {
+      if (!this.spendBudget(purpose)) {
         return err(
-          new AppError('RATE_LIMITED', 'The daily budget for flight data calls is used up.'),
+          new AppError(
+            'RATE_LIMITED',
+            purpose === 'refresh'
+              ? 'The daily budget for background refresh calls is used up.'
+              : 'The daily budget for flight data calls is used up.',
+            { context: { budgetSpent: purpose } },
+          ),
         );
       }
 
@@ -181,16 +196,20 @@ class KiwiMcpClient implements McpClient {
         const transient = isTransientMcpError(error);
         // Why, without secrets: the HTTP status where there is one, and the start of the
         // message. Headers and the request body are never logged.
+        const status = httpStatusOf(error);
+        const reason = messageOf(error).slice(0, 200);
         log.warn(
           {
             tool: name,
             attempt: attempt + 1,
             transient,
             kind: describeError(error),
-            httpStatus: httpStatusOf(error),
-            message: messageOf(error).slice(0, 200),
+            httpStatus: status,
+            message: reason,
           },
-          'mcp call failed',
+          `mcp call failed (attempt ${attempt + 1} of ${this.maxRetries + 1}, ${describeError(error)}${
+            status === null ? '' : `, HTTP ${status}`
+          }, ${transient ? 'will retry' : 'not retried'}): ${reason.slice(0, 80)}`,
         );
         if (!transient) break;
       } finally {
@@ -280,11 +299,28 @@ class KiwiMcpClient implements McpClient {
 
   // --- limits --------------------------------------------------------------
 
-  private spendBudget(): boolean {
+  private spendBudget(purpose: McpPurpose): boolean {
     const day = new Date(this.now()).toISOString().slice(0, 10);
     if (day !== this.budgetDay) {
       this.budgetDay = day;
       this.budgetUsed = 0;
+      this.refreshBudgetUsed = 0;
+      this.refreshStopLogged = false;
+    }
+    if (purpose === 'refresh') {
+      if (this.refreshBudgetUsed >= this.refreshDailyBudget) {
+        // One line for the day, not one per refused call.
+        if (!this.refreshStopLogged) {
+          this.refreshStopLogged = true;
+          log.warn(
+            { refreshDailyBudget: this.refreshDailyBudget },
+            `kiwi background refresh stopped: its budget of ${this.refreshDailyBudget} calls is spent for ${day}; web lookups are unaffected`,
+          );
+        }
+        return false;
+      }
+      this.refreshBudgetUsed += 1;
+      return true;
     }
     if (this.budgetUsed >= this.dailyBudget) return false;
     this.budgetUsed += 1;
