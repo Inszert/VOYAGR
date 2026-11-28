@@ -368,6 +368,37 @@ describe('kiwi-mcp: an unusable answer says which field failed', () => {
     expect(JSON.stringify(parsed)).not.toContain('do-not-log');
   });
 
+  it('treats an empty answer with null currency and passengers as zero offers', () => {
+    const text = JSON.stringify({
+      query: 'VIE to AYT 28/12/2026 to 01/01/2027',
+      currency: null,
+      passengers: null,
+      itineraries: [],
+      resultsCount: 0,
+      error: null,
+    });
+    const parsed = parseSearchFlight(text, OBSERVED, mapReturnItinerary);
+    expect(parsed).toEqual({
+      items: [],
+      dropped: { malformed: 0, unparsable_time: 0, inconsistent_route: 0, no_inbound: 0 },
+    });
+  });
+
+  it('still rejects a non-empty answer with a null currency, naming the field', () => {
+    const text = payload([returnItinerary()], { currency: null, passengers: null });
+    const parsed = parseSearchFlight(text, OBSERVED, mapReturnItinerary);
+    expect(parsed).toMatchObject({ failed: 'unrecognised' });
+    expect((parsed as { detail?: string }).detail).toContain('currency');
+  });
+
+  it('keeps server_error for an empty answer with a null currency and an error text', () => {
+    const text = payload([], { currency: null, passengers: null, error: 'Something went wrong' });
+    expect(parseSearchFlight(text, OBSERVED, mapReturnItinerary)).toEqual({
+      failed: 'server_error',
+      detail: 'Something went wrong',
+    });
+  });
+
   it('carries the server error text, cut to 200 characters', () => {
     const long = 'x'.repeat(500);
     const parsed = parseSearchFlight(payload([], { error: long }), OBSERVED, () => {

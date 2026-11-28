@@ -112,11 +112,31 @@ const itinerarySchema = z.object({
   inbound: legSchema.nullish(),
 });
 
-const envelopeSchema = z.object({
-  currency: z.string().regex(/^[A-Za-z]{3}$/),
-  itineraries: z.array(z.unknown()),
-  error: z.unknown().optional(),
-});
+/**
+ * Kiwi answers an empty search with `"currency": null` and `"passengers": null`, so both are
+ * nullable. A non-empty answer still needs a real 3-letter currency: prices without one are
+ * not an answer we can use.
+ */
+const envelopeSchema = z
+  .object({
+    currency: z
+      .string()
+      .regex(/^[A-Za-z]{3}$/)
+      .nullable(),
+    passengers: z.unknown().optional(),
+    itineraries: z.array(z.unknown()),
+    error: z.unknown().optional(),
+  })
+  .superRefine((envelope, ctx) => {
+    if (envelope.itineraries.length > 0 && envelope.currency === null) {
+      ctx.addIssue({
+        code: 'invalid_type',
+        expected: 'string',
+        path: ['currency'],
+        message: 'currency required',
+      });
+    }
+  });
 
 export type KiwiSkipReason = 'malformed' | 'unparsable_time' | 'inconsistent_route' | 'no_inbound';
 
@@ -290,6 +310,7 @@ export function parseSearchFlight<T>(
 
   const items: T[] = [];
   const dropped = emptyDropCounts();
+  if (itineraries.length === 0 || currency === null) return { items, dropped };
   for (const raw of itineraries) {
     const mapped = map(raw, currency, observedAt);
     if ('value' in mapped) items.push(mapped.value);
