@@ -248,6 +248,7 @@ export async function loadStagePage(
       withRouteDefaults(values, today, defaults),
       listPlaceableDestinations(),
       resolveWorldRegion,
+      { limitDestinations: true },
     );
 
     if (parsed.ok) {

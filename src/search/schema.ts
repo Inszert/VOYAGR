@@ -10,6 +10,12 @@ import {
   PART_WEIGHT_MIN,
   type PartWeights,
 } from '@/core/trip/scoring';
+import {
+  DESTINATION_MISSING_MESSAGE,
+  formatPlaceList,
+  MAX_DESTINATIONS,
+  parsePlaceList,
+} from './place-list';
 import { PART_WEIGHT_PARAMS } from './part-weight-params';
 import type { SearchRequest } from './types';
 import {
@@ -96,16 +102,16 @@ export function isAnywhere(value: string | undefined): boolean {
 }
 
 /** Airport codes as typed: `VIE, BTS` or `vie bts`. */
-const airportList = (label: string) =>
+const airportList = (label: string, missing = `Enter at least one ${label}.`) =>
   z
     .string()
     .trim()
-    .min(1, `Enter at least one ${label}.`)
+    .min(1, missing)
     .transform((value) => value.split(/[\s,]+/).filter(Boolean))
     .pipe(
       z
         .array(z.string().regex(/^[A-Za-z]{3}$/, 'Use three-letter airport codes, such as VIE.'))
-        .min(1, `Enter at least one ${label}.`),
+        .min(1, missing),
     )
     .transform((codes) => codes.map((code) => code.toUpperCase()));
 
@@ -181,7 +187,7 @@ export const searchFormSchema = z.object({
    * `anywhere` is substituted before validation reaches here, in
    * `expandAnywhere` - by this point it is a list of codes like any other.
    */
-  destinations: airportList('destination'),
+  destinations: airportList('destination', DESTINATION_MISSING_MESSAGE),
   earliestDeparture: isoDate('the earliest departure'),
   latestReturn: isoDate('the latest return'),
   minNights: wholeNumber('the shortest trip').min(1, 'A trip is at least one night.'),
@@ -515,6 +521,13 @@ export function parseSearchForm(
    * word is not one. Injected for the same reason `anywhere` is.
    */
   resolveRegion?: (value: string | undefined) => readonly string[] | null,
+  /**
+   * `limitDestinations` holds a typed destination list to ten places. Off for
+   * internal callers that hand over a whole catalogue (the discovery snapshot,
+   * a saved watch); on for what a visitor typed or picked. Origins are always
+   * held to five.
+   */
+  options: { readonly limitDestinations?: boolean } = {},
 ): Result<{ request: SearchRequest; values: SearchFormValues }, SearchFormErrors> {
   /*
    * `anywhere` becomes a list before validation, not after.
@@ -523,7 +536,32 @@ export function parseSearchForm(
    * the fan-out bounds, the diagnostics - deals in codes and has no idea the
    * word was ever typed. The alternative is a special case in each of them.
    */
-  const base = withTripLength(withMonthSelection(input));
+  const withDates = withTripLength(withMonthSelection(input));
+
+  /*
+   * The places are read as lists first, so a list that is too long or holds a
+   * word that is no airport is a message on its own field, naming the word, and
+   * the limits (5 origins, 10 destinations) hold however the list arrived. A
+   * region or "anywhere" is read as one word; a region the injected resolver
+   * knows but the plain list does not is left to it.
+   */
+  const placeErrors: SearchFormErrors = {};
+  let base = withDates;
+  const origins = parsePlaceList(withDates.origins, 'origins');
+  if (origins.ok) base = { ...base, origins: formatPlaceList(origins.tokens) };
+  else if (origins.reason !== 'empty') placeErrors.origins = origins.error;
+
+  if (!resolveRegion?.(withDates.destinations)) {
+    const destinations = parsePlaceList(withDates.destinations, 'destinations', {
+      limit: options.limitDestinations ? MAX_DESTINATIONS : Number.POSITIVE_INFINITY,
+    });
+    if (destinations.ok && !isAnywhere(withDates.destinations)) {
+      base = { ...base, destinations: formatPlaceList(destinations.tokens) };
+    } else if (!destinations.ok && destinations.reason !== 'empty') {
+      placeErrors.destinations = destinations.error;
+    }
+  }
+
   const region = resolveRegion?.(base.destinations) ?? null;
   const expanded =
     isAnywhere(base.destinations) && anywhere.length > 0
@@ -536,10 +574,10 @@ export function parseSearchForm(
 
   const parsed = searchFormSchema.safeParse(expanded);
 
-  if (!parsed.success) {
+  if (!parsed.success || Object.keys(placeErrors).length > 0) {
     const errors: SearchFormErrors = {};
 
-    for (const issue of parsed.error.issues) {
+    for (const issue of parsed.success ? [] : parsed.error.issues) {
       const field = issue.path[0];
       const key = (typeof field === 'string' ? field : 'form') as SearchFormField | 'form';
       // Keep the first message per field: five complaints about one input is
@@ -547,7 +585,7 @@ export function parseSearchForm(
       errors[key] ??= issue.message;
     }
 
-    return err(errors);
+    return err({ ...errors, ...placeErrors });
   }
 
   const crossFieldErrors = checkCrossFieldRules(parsed.data);
