@@ -82,3 +82,7 @@ Status per acceptance item (ticked only after a real run):
 
 Open problems: production Explore returns 3 trips with "Too many requests" repeated; the source (our limiter or Kiwi) is not yet identified. A blank To runs no search. Kosice (KSC) is not in the catalogue. Production tables missing: Railway steps are in HANDOFF.md (5d02000).
 Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiwi) and log it with the limiter name, calls used, budget left and retry-after.
+
+### Findings (2026-11-29)
+- "Too many requests": our own limits, not Kiwi's. The visitor text is the default RATE_LIMITED message (src/lib/errors.ts). Two sources: the MCP daily budget (200 calls per process per day, in memory, src/providers/mcp/client.ts) and the day-price loader's per-minute limit (120 per minute per process, src/search/day-prices.ts:81). Kiwi itself has not returned HTTP 429 in any of our runs.
+- Airport catalogue: src/providers/fixtures/airports.generated.json already holds 4,008 airports from OurAirports (scripts/build-airports.mjs), and it contains KSC, TAT, DEB, BTS, BUD, VIE, MLA and AYT. KSC is missing from the search, not from the data: the From/To lists use the hard-coded destination list (src/search/destination-names.ts). Job 2 is therefore a search and wiring job, not a data download.
