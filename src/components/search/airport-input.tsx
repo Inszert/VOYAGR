@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Label } from 'radix-ui';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/icon';
+import { searchAirports } from '@/search/airport-search';
 import type { AirportSuggestion } from '@/search/destination-names';
 
 /**
@@ -71,43 +72,9 @@ function matches(
   term: string,
   limit: number,
 ): AirportSuggestion[] {
-  const needle = term.trim().toUpperCase();
-  if (needle.length === 0) return [];
-
-  const byCode: AirportSuggestion[] = [];
-  const byName: AirportSuggestion[] = [];
-  const byWord: AirportSuggestion[] = [];
-  const byAnywhere: AirportSuggestion[] = [];
-
-  for (const airport of airports) {
-    // A code prefix first, because somebody typing "BU" is nearly always
-    // typing a code; a name match after, because somebody typing "buda" is
-    // not, and both should find Budapest.
-    if (airport.code.startsWith(needle)) {
-      byCode.push(airport);
-      continue;
-    }
-
-    const name = airport.name.toUpperCase();
-    if (name.startsWith(needle)) {
-      byName.push(airport);
-      continue;
-    }
-
-    /*
-     * Then any word of the airport's own name or its country.
-     *
-     * "Sur" finds Tenerife Sur, "Canary" is not in any name but "Santa Cruz"
-     * and "Reina Sofia" are, and "Bolivia" finds La Paz. Matching only the
-     * start of the city name meant an island airport whose city name is the
-     * island's - and whose airport name is the useful part - was unreachable.
-     */
-    const haystack = `${name} ${(airport.detail ?? '').toUpperCase()} ${airport.country.toUpperCase()}`;
-    if (haystack.split(/[\s/,.()-]+/).some((word) => word.startsWith(needle))) byWord.push(airport);
-    else if (needle.length >= 3 && haystack.includes(needle)) byAnywhere.push(airport);
-  }
-
-  return [...byCode, ...byName, ...byWord, ...byAnywhere].slice(0, limit);
+  // Ranking and accent folding live in one pure function, `searchAirports`:
+  // exact code, code prefix, city, airport name, then country.
+  return searchAirports(airports, term, limit);
 }
 
 export function AirportInput({

@@ -86,3 +86,10 @@ Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiw
 ### Findings (2026-11-29)
 - "Too many requests": our own limits, not Kiwi's. The visitor text is the default RATE_LIMITED message (src/lib/errors.ts). Two sources: the MCP daily budget (200 calls per process per day, in memory, src/providers/mcp/client.ts) and the day-price loader's per-minute limit (120 per minute per process, src/search/day-prices.ts:81). Kiwi itself has not returned HTTP 429 in any of our runs.
 - Airport catalogue: src/providers/fixtures/airports.generated.json already holds 4,008 airports from OurAirports (scripts/build-airports.mjs), and it contains KSC, TAT, DEB, BTS, BUD, VIE, MLA and AYT. KSC is missing from the search, not from the data: the From/To lists use the hard-coded destination list (src/search/destination-names.ts). Job 2 is therefore a search and wiring job, not a data download.
+
+## Job 2, search side (2026-11-29)
+- Cause of "KSC not findable": `listAirports()` kept only `large_airport` rows plus fixtures, and KSC and TAT are medium. It now lists every airport in the generated catalogue (4,008). The From/To suggestions use the new pure `searchAirports` (src/search/airport-search.ts): exact IATA, short code prefix, city prefix (also local names such as Wien), city word, airport name, country, substring; accents folded with NFD.
+- New pure modules: `nearby-airports.ts` (haversine km from catalogue coordinates; KSC lists TAT about 83 km, DEB, BUD), `airport-cities.ts` (explicit table of 13 multi-airport cities, `expandCity`).
+- Tests: src/search/airport-search.test.ts (catalogue uniqueness and ranges over 4,008 airports, KSC/TAT/DEB/BTS/BUD/VIE by code, city, name, country, Wien, nearby, city groups). vitest src/search src/providers/reference src/components/search: 46 files, 603 passed. tsc 0, eslint 0.
+- Not wired yet: the nearby list and the city expansion (London -> all airports) are not used by any page or form; the page now receives 4,008 suggestions instead of about 330 (payload larger). Explore page not touched.
+- Note: the brief's "POP (Poprad)" is wrong: Poprad is TAT; POP is Puerto Plata.

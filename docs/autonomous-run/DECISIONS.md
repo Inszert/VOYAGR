@@ -153,3 +153,10 @@ The first `npm run test:e2e` run on this branch (8 workers) failed 29 tests. Re-
 ### Pre-existing e2e failures on main
 
 None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent exactly, and knows the emergency numbers" was checked on a main build (webpack build, because the junctioned `node_modules` breaks Turbopack's root): 6 of 6 passed.
+
+## 2026-11-29 Job 2 search side
+- All airports in suggestions (not large-only): medium airports like KSC and TAT are the ones people fly from. Cost: bigger page prop; if too heavy, trim `detail` or load lazily later.
+- One pure ranker (`searchAirports`) replaces the component's own matcher, so tests cover what the field does.
+- Local names (Wien, Munchen, Roma, Kassa) via a short explicit alias table by IATA, because NFD folding cannot turn Wien into Vienna.
+- Multi-airport cities are an explicit table, not derived from the dataset's city field, which is the municipality ("Pendik, Istanbul") and groups wrongly. Berlin lists BER only; Budapest is single and absent.
+- Nearby airports: nearest by great circle, straight-line km, never described as a drive or a price.

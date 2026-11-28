@@ -370,20 +370,19 @@ export function listAirports(): AirportSuggestion[] {
   const byCode = new Map<string, AirportSuggestion>();
 
   /*
-   * Every airport with scheduled service of any size that the real reference
-   * data calls "large", before the hand-picked ones. The fixtures alone were
-   * a few dozen airports, so a person typing "Tenerife" or "La Paz" was offered
-   * nothing and could not pick an airport at all. Anything the fixtures or the
-   * curated names say about a code still wins below.
+   * Every airport in the real reference data, of every size, before the
+   * hand-picked ones. Large-only left out Kosice (KSC), Poprad (TAT) and the
+   * other medium airports a person flies from, so they could not be found.
+   * Anything the fixtures or the curated names say about a code still wins
+   * below.
    */
   for (const airport of allAirports()) {
-    if (airport.type !== 'large_airport') continue;
-
     byCode.set(airport.code, {
       code: airport.code,
       name: POPULAR_AIRPORTS[airport.code] ?? cityOf(airport),
       country:
         (airport.country ? findCountryByIso2(airport.country)?.name : null) ??
+        airport.countryName ??
         airport.country ??
         '',
       priceable: false,
