@@ -220,4 +220,19 @@ describe('KiwiReadPath', () => {
     expect(calls[0]).toEqual(['voyagr:lock:k', '1', 'PX', 30_000, 'NX']);
     expect(calls[1]).toEqual(['del', 'voyagr:lock:k']);
   });
+
+  it('serves the stored value with its age when the refresh is rate limited', async () => {
+    const searchFlights = vi.fn(async () =>
+      err(new AppError('RATE_LIMITED', 'limited', { retryAfterSeconds: 30 })),
+    );
+    const { path, cache } = setup({ searchFlights } as unknown as FlightProvider);
+    await cache.set(idOf(), stored('old', 15 * HOUR), { ttlMs: 20 * HOUR });
+    const result = await path.lookup(LOOKUP);
+    expect(searchFlights).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe('stale');
+    expect(result.offers).toEqual([offer('old')]);
+    expect(result.ageMs).toBe(15 * HOUR);
+    expect(result.label).toMatch(/15 h/);
+    expect(result.error?.code).toBe('RATE_LIMITED');
+  });
 });

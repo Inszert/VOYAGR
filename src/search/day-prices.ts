@@ -6,7 +6,8 @@ import type { FlightOffer, IsoDate, IsoDateTime } from '@/core/trip/types';
 import { AppError } from '@/lib/errors';
 import type { LimiterPool } from '@/lib/concurrency';
 import { sharedVendorLimiters } from '@/providers/limiters';
-import { FixedWindowLimiter } from '@/lib/fixed-window';
+import { getBudgetCounterStore } from '@/cache/budget-store';
+import { WindowBudget } from '@/lib/window-budget';
 import { getLogger } from '@/lib/logger';
 import { isOk } from '@/lib/result';
 import { concurrencyFor } from '@/providers/rate';
@@ -81,16 +82,18 @@ export interface DayPriceQuery {
 export const DAY_PRICE_LOADS_PER_MINUTE = 120;
 
 declare global {
-  var __voyagrDayPriceBudget: FixedWindowLimiter | undefined;
+  var __voyagrDayPriceBudget: WindowBudget | undefined;
 }
 
-function admitFromSharedBudget(): boolean {
-  globalThis.__voyagrDayPriceBudget ??= new FixedWindowLimiter({
-    max: DAY_PRICE_LOADS_PER_MINUTE,
+/** Per minute, shared across processes through Redis when REDIS_URL is set. */
+async function admitFromSharedBudget(): Promise<boolean> {
+  globalThis.__voyagrDayPriceBudget ??= new WindowBudget({
+    name: 'day-prices',
+    limit: DAY_PRICE_LOADS_PER_MINUTE,
     windowMs: 60_000,
-    maxKeys: 1,
+    store: getBudgetCounterStore,
   });
-  return globalThis.__voyagrDayPriceBudget.take('loads').allowed;
+  return (await globalThis.__voyagrDayPriceBudget.take()).allowed;
 }
 
 export interface DayPriceDeps {
@@ -99,7 +102,7 @@ export interface DayPriceDeps {
    * per-process budget; a caller that injects its own `store` (a test) gets no
    * budget unless it passes one.
    */
-  readonly admit?: () => boolean;
+  readonly admit?: () => boolean | Promise<boolean>;
   readonly flights?: FlightProvider;
   readonly store?: CacheStore;
   readonly pool?: LimiterPool;
@@ -454,9 +457,9 @@ export async function loadMonthDayPrices(
         freshMs: DAY_PRICES_FRESH_MS,
         staleMs: DAY_PRICES_STALE_MS,
         now,
-        load: () => {
+        load: async () => {
           const admit = deps.admit ?? (deps.store ? undefined : admitFromSharedBudget);
-          if (admit && !admit()) {
+          if (admit && !(await admit())) {
             throw new AppError('RATE_LIMITED', 'Day-price load budget spent', {
               publicMessage: 'Prices are busy right now. Try again shortly.',
               retryable: true,
@@ -564,7 +567,7 @@ export async function loadMonthReturnFlights(
         now: deps.now ?? Date.now,
         load: async () => {
           const admit = deps.admit ?? (deps.store ? undefined : admitFromSharedBudget);
-          if (admit && !admit()) {
+          if (admit && !(await admit())) {
             throw new AppError('RATE_LIMITED', 'Day-price load budget spent', {
               publicMessage: 'Prices are busy right now. Try again shortly.',
               retryable: true,

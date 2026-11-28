@@ -160,3 +160,14 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Local names (Wien, Munchen, Roma, Kassa) via a short explicit alias table by IATA, because NFD folding cannot turn Wien into Vienna.
 - Multi-airport cities are an explicit table, not derived from the dataset's city field, which is the municipality ("Pendik, Istanbul") and groups wrongly. Berlin lists BER only; Budapest is single and absent.
 - Nearby airports: nearest by great circle, straight-line km, never described as a drive or a price.
+
+## 2026-11-29 Job 1 rate limits (budgets, backoff, single-flight)
+- Budgets live in `src/lib/window-budget.ts` (`WindowBudget`): fixed window, atomic INCR, EXPIRE set when the key is created (window remainder + 60 s). Redis through the existing `connectIoRedis` client (`src/cache/budget-store.ts`, one memoised connection, opened on first spend); no new client or dependency. Without `REDIS_URL`, or when Redis errors, the old per-process counter is used (one warn per window) so a Redis outage never refuses a call.
+- Key names, by limiter and window, never by secret: `voyagr:budget:mcp.web:<YYYY-MM-DD UTC>`, `voyagr:budget:mcp.refresh:<YYYY-MM-DD UTC>`, `voyagr:budget:day-prices:60000ms-<minute index>`. Windows: UTC day for MCP, 60 s for day-prices. Limits unchanged (200, 60, 120).
+- A refused call still INCRs in Redis (used is reported capped at the limit); not decremented, keeping the operation to one round trip.
+- Refusal log: once per window per limiter at warn, fields `limiter`, `used`, `budgetLeft`, `resetInSeconds`. The old "kiwi background refresh stopped" line is replaced by this one (`budget mcp.refresh refused a call ...`).
+- 429 / rate-limit text (`/rate.?limit|too many requests/` in an answer under 500 chars): wait 1 s * 2^n with up to 25% jitter, cap 30 s, at most 2 retries (separate counter from the 5xx/timeout retries, which keep their 400 ms base). Retry-After is read from `error.headers`, `error.retryAfter` or "Retry-After: N" in the message, capped at 30 s. The MCP SDK's `StreamableHTTPError` carries no headers, so against the real server the exponential path is what runs; the header path is covered by the fake only. The "Something went wrong" single retry in `kiwi-mcp.ts` is untouched.
+- `AppError.retryAfterSeconds` (new, default null): set on a spent budget (seconds to window reset) and on an exhausted 429 (Retry-After, else 30). It is not serialised to clients.
+- Single-flight is in `KiwiMcpClient.callTool`, keyed on purpose, tool and key-sorted arguments, so it holds for every caller; `KiwiReadPath` already shared one lookup per key and keeps doing so.
+- `DayPriceDeps.admit` may now return a promise.
+- `DISCOVERY_REFRESH_ENABLED` is already `booleanish.default(false)`; not edited.

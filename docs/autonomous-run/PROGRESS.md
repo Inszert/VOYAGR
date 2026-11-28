@@ -93,3 +93,8 @@ Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiw
 - Tests: src/search/airport-search.test.ts (catalogue uniqueness and ranges over 4,008 airports, KSC/TAT/DEB/BTS/BUD/VIE by code, city, name, country, Wien, nearby, city groups). vitest src/search src/providers/reference src/components/search: 46 files, 603 passed. tsc 0, eslint 0.
 - Not wired yet: the nearby list and the city expansion (London -> all airports) are not used by any page or form; the page now receives 4,008 suggestions instead of about 330 (payload larger). Explore page not touched.
 - Note: the brief's "POP (Poprad)" is wrong: Poprad is TAT; POP is Puerto Plata.
+
+### 2026-11-29 Job 1 rate limits (budgets, backoff, single-flight)
+- Refusals log once per window with limiter, used, left and reset (`mcp.web`, `mcp.refresh`, `day-prices`). MCP daily and day-price per-minute budgets use Redis INCR/EXPIRE when REDIS_URL is set, in-memory otherwise. 429 backoff (1 s base, 30 s cap, jitter, Retry-After, 2 retries). Identical concurrent MCP calls share one attempt.
+- New tests: window-budget 5, rate-limit 8, read-path rate-limited refresh 1. `npx vitest run src/providers src/cache src/search --testTimeout=60000`: 74 files, 1040 tests passed (before the new read-path test was counted: see commit). `npx tsc --noEmit` exit 0; `npx eslint` on src/lib, src/providers, src/cache, src/search/day-prices.ts exit 0.
+- Not verified: Redis on Railway (only a fake counter store was used); the real server's Retry-After (the SDK error exposes no headers).
