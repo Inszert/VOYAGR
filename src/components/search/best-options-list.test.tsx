@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { money } from '@/core/money';
+import type { PricedCandidate } from '@/core/best-options';
+import { BestOptionsList } from './best-options-list';
+
+const NOW = Date.parse('2026-11-29T12:00:00.000Z');
+
+function cand(origin: string, destination: string, amount: number, over = {}): PricedCandidate {
+  return {
+    origin,
+    destination,
+    departureDate: '2027-01-18',
+    returnDate: '2027-01-25',
+    nights: 7,
+    stops: 0,
+    total: money(amount, 'EUR'),
+    travellers: 2,
+    transferIncluded: false,
+    observedAt: '2026-11-29T10:30:00.000Z',
+    providerId: 'kiwi-mcp',
+    ...over,
+  };
+}
+
+const CANDS = [
+  cand('KSC', 'AYT', 57200, { stops: 2, nights: 11 }),
+  cand('VIE', 'AYT', 26200, { stops: 0, nights: 7 }),
+  cand('BUD', 'MLA', 9000, { stops: 1, nights: 5 }),
+];
+const PAIRS = [
+  { origin: 'KSC', destination: 'MLA' },
+  { origin: 'KSC', destination: 'AYT' },
+];
+
+function setup(props: Partial<React.ComponentProps<typeof BestOptionsList>> = {}) {
+  const onSelect = vi.fn();
+  render(
+    <BestOptionsList
+      candidates={CANDS}
+      pairs={PAIRS}
+      now={NOW}
+      onSelect={onSelect}
+      compareHref={(p) => `/explore?from=${p.origin}&to=${p.destination}`}
+      {...props}
+    />,
+  );
+  return { onSelect };
+}
+
+const routeNames = () =>
+  screen
+    .getAllByRole('listitem')
+    .map((li) => /([A-Z]{3}) to ([A-Z]{3})/.exec(li.textContent ?? '')?.[0]);
+
+describe('BestOptionsList', () => {
+  it('has a heading and a list, cheapest whole trip first, unpriced last', () => {
+    setup();
+    expect(screen.getByRole('heading', { name: /best options/i })).toBeInTheDocument();
+    expect(screen.getByRole('list')).toBeInTheDocument();
+    expect(routeNames()).toEqual(['BUD to MLA', 'VIE to AYT', 'KSC to AYT', 'KSC to MLA']);
+  });
+
+  it('shows the total, per person, dates, stops, length, a text tier and the price age', () => {
+    setup();
+    const row = screen.getAllByRole('listitem')[1]!;
+    expect(row).toHaveTextContent('€262.00');
+    expect(row).toHaveTextContent('€131.00 per person');
+    expect(row).toHaveTextContent('18 Jan 2027 to 25 Jan 2027');
+    expect(row).toHaveTextContent('non-stop');
+    expect(row).toHaveTextContent('7 nights');
+    expect(row).toHaveTextContent('checked 1 h ago');
+    expect(row).toHaveTextContent('flights only');
+    expect(within(screen.getAllByRole('listitem')[0]!).getByText('Cheapest')).toBeInTheDocument();
+  });
+
+  it('lists unpriced pairs as "no price yet" with a way to check once', () => {
+    setup();
+    const row = screen.getAllByRole('listitem')[3]!;
+    expect(row).toHaveTextContent('KSC to MLA');
+    expect(row).toHaveTextContent('no price yet, check once');
+    expect(within(row).getByRole('link', { name: /KSC to MLA/ })).toHaveAttribute(
+      'href',
+      '/explore?from=KSC&to=MLA',
+    );
+  });
+
+  it('changes the order when the sort changes', async () => {
+    setup();
+    await userEvent.selectOptions(screen.getByLabelText('Sort best options'), 'stops');
+    expect(routeNames()).toEqual(['VIE to AYT', 'BUD to MLA', 'KSC to AYT', 'KSC to MLA']);
+    await userEvent.selectOptions(screen.getByLabelText('Sort best options'), 'shortest');
+    expect(routeNames()).toEqual(['BUD to MLA', 'VIE to AYT', 'KSC to AYT', 'KSC to MLA']);
+  });
+
+  it('shows the top rows and a Show all control', async () => {
+    setup({ limit: 2 });
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 4' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('calls onSelect with the pair on a click, and compare dates is a link', async () => {
+    const { onSelect } = setup();
+    await userEvent.click(screen.getByRole('button', { name: /VIE to AYT/ }));
+    expect(onSelect).toHaveBeenCalledWith({ origin: 'VIE', destination: 'AYT' });
+    expect(screen.getByRole('link', { name: 'Compare dates for VIE to AYT' })).toHaveAttribute(
+      'href',
+      '/explore?from=VIE&to=AYT',
+    );
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+});
