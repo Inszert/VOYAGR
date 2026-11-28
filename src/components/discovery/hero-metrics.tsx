@@ -37,14 +37,20 @@ export function HeroMetrics() {
 
     measure();
 
+    // Anything above the hero can change where it starts, after this first look: a notice, a
+    // font, an image. Watch the whole page, not only the header. Writing the same value again
+    // changes nothing, so this settles.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     if (header) observer?.observe(header);
+    if (document.body) observer?.observe(document.body);
     window.addEventListener('resize', measure);
+    window.addEventListener('load', measure);
 
     return () => {
       observer?.disconnect();
       document.documentElement.style.removeProperty('--hero-top');
       window.removeEventListener('resize', measure);
+      window.removeEventListener('load', measure);
     };
   }, []);
 

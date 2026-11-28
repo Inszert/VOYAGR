@@ -139,7 +139,10 @@ test.describe('the front page', () => {
     //
     // Measured in layout (`offsetTop` up the chain), not on screen: the bar
     // also rises into place as an entrance, a transform, which is meant to move.
-    await page.goto('/', { waitUntil: 'commit' });
+    // Wait for the page to finish loading before the baseline: a read taken at commit can be
+    // of the pre-hydration layout, which is not the fallback the hero starts from.
+    await page.goto('/', { waitUntil: 'load' });
+    await page.waitForLoadState('networkidle').catch(() => {});
 
     const bar = page.getByRole('button', { name: 'Search trips' });
     await expect(bar).toBeAttached();
@@ -158,12 +161,16 @@ test.describe('the front page', () => {
     // measurement and read the layout in the same script step: that is the
     // fallback position, with no gap for the page to measure in.
     const before = await bar.evaluate((element) => {
-      document.documentElement.style.removeProperty('--hero-top');
+      const root = document.documentElement;
+      const saved = root.style.getPropertyValue('--hero-top');
+      root.style.removeProperty('--hero-top');
       let top = 0;
       for (let node: HTMLElement | null = element as HTMLElement; node;) {
         top += node.offsetTop;
         node = node.offsetParent as HTMLElement | null;
       }
+      // Put back what the hero measured, so the page is left as it was.
+      if (saved !== '') root.style.setProperty('--hero-top', saved);
       return top;
     });
     await page.waitForFunction(
