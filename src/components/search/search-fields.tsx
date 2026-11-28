@@ -1,6 +1,7 @@
 import { Icon, NumberStepperField, Select } from '@/components/ui';
 import type { FormReader } from '@/components/search/search-form';
 import { AirportInput } from '@/components/search/airport-input';
+import { PlaceChipsInput } from '@/components/search/place-chips-input';
 import { FlexibleDateRange } from '@/components/search/flexible-date-range';
 import { AnywhereButton } from '@/components/search/anywhere-button';
 import { SwapEndpoints } from '@/components/discovery/swap-endpoints';
@@ -88,6 +89,8 @@ export interface SearchFieldGroupProps {
   datesRequired?: boolean;
   /** The destination field's value, when it is not what the form would read. */
   destinationsValue?: string;
+  /** From and To take several places, each a removable chip. Off keeps the one-line field. */
+  multiPlace?: boolean;
 }
 
 export function SearchFieldGroup({
@@ -102,6 +105,7 @@ export function SearchFieldGroup({
   destinationsRequired = true,
   datesRequired = false,
   destinationsValue,
+  multiPlace = false,
 }: SearchFieldGroupProps) {
   return (
     <div className="bg-field rounded-[14px]">
@@ -110,16 +114,29 @@ export function SearchFieldGroup({
         data-search-fields={stacked ? 'stacked' : 'row'}
       >
         <Cell rule={false} stacked={stacked}>
-          <AirportInput
-            label="From"
-            name="origins"
-            defaultValue={form.value('origins')}
-            hint="Type a code or a city."
-            error={errors.origins}
-            airports={airports}
-            bare
-            required
-          />
+          {multiPlace ? (
+            <PlaceChipsInput
+              label="From"
+              name="origins"
+              defaultValue={form.value('origins')}
+              hint="Type a code, a city or a country."
+              error={errors.origins}
+              airports={airports}
+              bare
+              required
+            />
+          ) : (
+            <AirportInput
+              label="From"
+              name="origins"
+              defaultValue={form.value('origins')}
+              hint="Type a code or a city."
+              error={errors.origins}
+              airports={airports}
+              bare
+              required
+            />
+          )}
         </Cell>
 
         {/*
@@ -127,17 +144,30 @@ export function SearchFieldGroup({
           to this cell's left and reaches fifteen pixels into it.
         */}
         <Cell stacked={stacked} className={stacked ? '' : 'sm:pl-6'}>
-          <AirportInput
-            label="To"
-            name="destinations"
-            defaultValue={destinationsValue ?? form.value('destinations')}
-            {...(destinationsPlaceholder ? { placeholder: destinationsPlaceholder } : {})}
-            hint={destinationsHint}
-            error={errors.destinations}
-            airports={airports}
-            bare
-            required={destinationsRequired}
-          />
+          {multiPlace ? (
+            <PlaceChipsInput
+              label="To"
+              name="destinations"
+              defaultValue={destinationsValue ?? form.value('destinations')}
+              hint={destinationsHint}
+              error={errors.destinations}
+              airports={airports}
+              bare
+              required
+            />
+          ) : (
+            <AirportInput
+              label="To"
+              name="destinations"
+              defaultValue={destinationsValue ?? form.value('destinations')}
+              {...(destinationsPlaceholder ? { placeholder: destinationsPlaceholder } : {})}
+              hint={destinationsHint}
+              error={errors.destinations}
+              airports={airports}
+              bare
+              required={destinationsRequired}
+            />
+          )}
         </Cell>
 
         {/*

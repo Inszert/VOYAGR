@@ -124,23 +124,27 @@ describe('the explorer form', () => {
     }
   }, 30_000);
 
-  it('says Anywhere in an empty To, and an empty To is not refused', () => {
-    const { container } = render(
+  it('offers Anywhere in an empty To, and says in words that To must be chosen', () => {
+    const typed = { origins: 'VIE', departureDate: '2026-10-04', returnDate: '2026-10-11' };
+    render(
       <ExploreSearchForm
         label="Start a search"
-        values={{}}
-        submitted={{}}
+        values={typed}
+        submitted={typed}
         airports={listAirports()}
         today={TODAY}
         airportCodes={[]}
-        defaults={{ origins: 'VIE', departureDate: '2026-10-04', returnDate: '2026-10-11' }}
+        defaults={{}}
       />,
     );
-    const to = screen.getByLabelText(/^To\b/);
+    const to = screen.getByRole('combobox', { name: /^To\b/ });
     expect(to).toHaveAttribute('placeholder', 'Anywhere');
     expect(to).toHaveValue('');
-    expect(to).not.toBeRequired();
-    expect(container.querySelector('form')).toBeTruthy();
+    // Next to the field and tied to it: not a form that quietly does nothing.
+    const message = screen.getByText(
+      'Choose where to go: an airport, a city, a country, or Anywhere.',
+    );
+    expect(to.getAttribute('aria-describedby')).toContain(message.id);
   });
 
   it('has a Search button that is disabled, with the reason in words, while From is empty', () => {

@@ -4,6 +4,7 @@ import type { SearchFormErrors } from '@/search/schema';
 import { LiveSearchForm } from '@/components/search/live-search';
 import { OWNED_FIELDS } from '@/components/search/live-fields';
 import type { AirportSuggestion } from '@/search/destination-names';
+import { DESTINATION_MISSING_MESSAGE } from '@/search/place-list';
 
 /**
  * The explorer's search: Discover's questions, applied where the results are.
@@ -36,6 +37,18 @@ export function ExploreSearchForm({
 }) {
   const form = readForm(values, defaults, today);
 
+  // From and both dates are set but To is empty: say so in words beside To, rather
+  // than leaving a form that quietly does nothing.
+  const blankTo =
+    !(submitted.destinations ?? '').trim() &&
+    Boolean((submitted.origins ?? '').trim()) &&
+    Boolean(submitted.departureDate) &&
+    Boolean(submitted.returnDate);
+  const shownErrors: SearchFormErrors =
+    blankTo && !errors.destinations
+      ? { ...errors, destinations: DESTINATION_MISSING_MESSAGE }
+      : errors;
+
   return (
     <LiveSearchForm
       action="/explore"
@@ -50,13 +63,12 @@ export function ExploreSearchForm({
       )}
       <SearchFieldGroup
         form={form}
-        errors={errors}
+        errors={shownErrors}
+        multiPlace
         airports={airports}
         today={today}
         destinationsHint="Anywhere we can price, or type airport codes."
         destinationsValue={submitted.destinations ?? ''}
-        destinationsPlaceholder="Anywhere"
-        destinationsRequired={false}
         datesRequired
         values={values}
         stacked
