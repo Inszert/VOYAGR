@@ -22,6 +22,9 @@ import { EXPLORE_SLOT_CLASS, StageSlot } from '@/components/discovery/stage-slot
 import { StageSync } from '@/components/discovery/stage-sync';
 import { StageControls } from '@/components/discovery/stage-controls';
 import { Suspense } from 'react';
+import { StageStatus } from '@/components/discovery/stage-status';
+import { stageNoticeText } from '@/discovery/stage-notice';
+import { withDeadlineOr } from '@/lib/deadline';
 import { findHubSaving } from '@/search/hub-saving';
 import { SearchResults } from '@/components/search/search-results';
 import { WhatToDo } from '@/components/search/what-to-do';
@@ -166,13 +169,28 @@ export default async function ExplorePage({
     );
   }
 
-  const images = await resolveImagery(stage.cards.map((card) => card.point.destination));
+  // Decoration and extras never hold the page: each has its own short clock.
+  const images = (
+    await withDeadlineOr(
+      resolveImagery(stage.cards.map((card) => card.point.destination)),
+      1500,
+      'imagery',
+      new Map<string, never>(),
+    )
+  ).value;
   // Only trips with no priced stay get one; see `loadStayLinksForTrips`.
   const stayLinks = page.outcome
-    ? await loadStayLinksForTrips(
-        [...page.outcome.results, ...page.outcome.nearMisses].map((trip) => trip.candidate),
-        (await getActiveDataSource()).effective,
-      )
+    ? (
+        await withDeadlineOr(
+          loadStayLinksForTrips(
+            [...page.outcome.results, ...page.outcome.nearMisses].map((trip) => trip.candidate),
+            (await getActiveDataSource()).effective,
+          ),
+          1500,
+          'stay links',
+          undefined,
+        )
+      ).value
     : undefined;
   const query = new URLSearchParams(
     Object.entries(values).filter(
@@ -183,7 +201,9 @@ export default async function ExplorePage({
   // "Add to my plan" is offered only to somebody signed in, with their own trips to choose from.
   const user = page.outcome ? await getCurrentUser() : null;
   const planTrips = user
-    ? (await getRepositories().trips.listForUser(user.id)).map((trip) => ({
+    ? (
+        await withDeadlineOr(getRepositories().trips.listForUser(user.id), 1500, 'trips', [])
+      ).value.map((trip) => ({
         id: trip.id,
         name: trip.name,
       }))
@@ -317,6 +337,11 @@ export default async function ExplorePage({
               {page.outcome ? null : (
                 <UpdatedAgo ageMs={page.updatedAgeMs} className="text-stage-ink-muted mt-2" />
               )}
+              <StageStatus
+                notice={page.unpriced ? null : page.notice}
+                localMode={page.localMode}
+                className="mt-2"
+              />
             </div>
 
             {/*
@@ -597,6 +622,7 @@ export default async function ExplorePage({
           clearHref={page.clearCountryHref()}
           unpriced={page.unpriced}
           pricesLoading={page.pricesLoading}
+          unpricedMessage={page.notice ? stageNoticeText(page.notice) : undefined}
           controls={
             <StageControls
               mode={page.mode}

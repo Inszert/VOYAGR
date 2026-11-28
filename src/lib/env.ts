@@ -34,6 +34,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   DATABASE_SSL: booleanish.default(false),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().max(100).default(10),
+  DB_QUERY_TIMEOUT_MS: z.coerce.number().int().min(100).max(120000).default(3000),
+  LOCAL_MODE: booleanish.default(false),
 
   // Queue — optional.
   REDIS_URL: z.string().min(1).optional(),

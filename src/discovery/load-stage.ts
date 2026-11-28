@@ -8,7 +8,11 @@ import type { IsoDate, IsoDateTime, SearchProfile } from '@/core/trip/types';
 import { getCurrentUser } from '@/auth/current-user';
 import { preferencesToFormDefaults, readExplicitPreferences } from '@/auth/preferences';
 import { searchFormDefaults } from '@/search/form-defaults';
-import { getRepositories } from '@/db';
+import { getRepositories, isLocalMemoryMode, probeDatabaseOnce } from '@/db';
+import { withDeadline, withDeadlineOr } from '@/lib/deadline';
+import { getLogger } from '@/lib/logger';
+import { getEnv } from '@/lib/env';
+import { AGED_NOTICE_AFTER_MS, type StageNotice } from './stage-notice';
 import { requestCacheRefresh } from '@/cache/request-refresh';
 import { ageOf } from '@/core/freshness';
 import {
@@ -54,6 +58,15 @@ import { getActiveDataSource, type ActiveDataSource } from '@/providers/request-
  */
 
 export { LIVE_SEARCH_FRESH_MS };
+
+const log = getLogger('discovery.load-stage');
+
+/**
+ * How long a stage page may take to load, whatever the store or the flight
+ * provider does. When it runs out the page renders with an honest notice
+ * instead of waiting on what is still in flight.
+ */
+export const STAGE_BUDGET_MS = 4000;
 
 export type StageAction = '/' | '/explore';
 
@@ -109,6 +122,10 @@ export interface StagePage {
   readonly dataSource: ActiveDataSource;
   /** The snapshot was attempted and could not be produced. */
   readonly unpriced: boolean;
+  /** Why there are no prices, or how old they are; null when nothing needs saying. */
+  readonly notice: StageNotice | null;
+  /** No database in this run: prices are fetched live and kept in memory. */
+  readonly localMode: boolean;
   /**
    * Unpriced because nothing is cached yet (first boot), not because pricing
    * failed: the worker has been asked and the page says so.
@@ -163,7 +180,14 @@ export function firstValues(
 export async function loadStagePage(
   values: Readonly<Record<string, string | undefined>>,
   action: StageAction,
+  options: { readonly budgetMs?: number } = {},
 ): Promise<StagePage> {
+  const budgetMs = options.budgetMs ?? STAGE_BUDGET_MS;
+  const startedAt = Date.now();
+  /** What is left of the page's budget, never below `floor`. */
+  const left = (floor = 0) => Math.max(floor, budgetMs - (Date.now() - startedAt));
+  let timedOut = false;
+
   // Read once, on the server, so every date on the page agrees about what
   // day it is.
   const today = new Date().toISOString().slice(0, 10);
@@ -178,8 +202,21 @@ export async function loadStagePage(
    */
   const dataSource = await getActiveDataSource();
 
-  const user = await getCurrentUser();
-  const stored = user ? await getRepositories().preferences.find(user.id) : null;
+  // Local mode only: finds out once whether the database is there at all.
+  await withDeadlineOr(probeDatabaseOnce(), left(), 'database probe', undefined);
+  const userRead = await withDeadlineOr(getCurrentUser(), left(), 'current user', null);
+  if (!userRead.ok) timedOut = true;
+  const user = userRead.value;
+  const stored = user
+    ? (
+        await withDeadlineOr(
+          getRepositories().preferences.find(user.id),
+          left(),
+          'preferences',
+          null,
+        )
+      ).value
+    : null;
   /*
    * The party in the address wins over the saved one: "4 travellers" chosen
    * in the search bar prices the globe, the cards and every link out of them
@@ -219,13 +256,18 @@ export async function loadStagePage(
       const entitlements = user?.entitlements ?? resolveEntitlements();
       profile = parsed.value.request.profile;
       // What visitors look for feeds the stays recommendations. Never throws.
-      await recordVisitorSearchFromRequest({
-        destinationCodes: airportCodesIn(values.destinations),
-        checkIn: profile.earliestDeparture,
-        checkOut: profile.latestReturn,
-        partySize: profile.passengers,
-        currency: profile.maxBudget.currency,
-      });
+      await withDeadlineOr(
+        recordVisitorSearchFromRequest({
+          destinationCodes: airportCodesIn(values.destinations),
+          checkIn: profile.earliestDeparture,
+          checkOut: profile.latestReturn,
+          partySize: profile.passengers,
+          currency: profile.maxBudget.currency,
+        }),
+        left(),
+        'visitor search',
+        undefined,
+      );
 
       /*
        * Anywhere is not searched as a whole world. The visitor chooses a country, the search is
@@ -257,7 +299,20 @@ export async function loadStagePage(
        * hour; see `live-search.ts`. A failure comes back as a plain message,
        * never as an empty page with no reason.
        */
-      const live = awaitingCountry ? null : await liveSearch(request, dataSource.effective);
+      let live: Awaited<ReturnType<typeof liveSearch>> | null = null;
+      if (!awaitingCountry) {
+        try {
+          live = await withDeadline(
+            liveSearch(request, dataSource.effective),
+            left(),
+            'live search',
+          );
+        } catch (error) {
+          // Still running somewhere; nobody waits for it. A retry may find it cached.
+          timedOut = true;
+          log.warn({ err: error }, 'live search did not finish within the page budget');
+        }
+      }
 
       if (live === null) {
         // Nothing asked of any provider: the visitor has not said which country yet.
@@ -268,11 +323,16 @@ export async function loadStagePage(
 
         // Signed-in visitors only; never throws, and the page does not wait on a failure.
         if (user) {
-          await recordSearch(getRepositories().tripSearches, {
-            userId: user.id,
-            profile: request.profile,
-            destinations: request.destinations,
-          });
+          await withDeadlineOr(
+            recordSearch(getRepositories().tripSearches, {
+              userId: user.id,
+              profile: request.profile,
+              destinations: request.destinations,
+            }),
+            left(),
+            'record search',
+            undefined,
+          );
         }
       } else {
         errors = { form: live.message };
@@ -298,7 +358,25 @@ export async function loadStagePage(
   // when there is not. Never both: two answers to "where can I go?" on one
   // page would be two different searches pretending to be one.
   const discoveryInput = { today, defaults, source: dataSource.effective };
-  const discovery = outcome ? null : await getDiscoverySource().read(discoveryInput);
+  let discovery: Awaited<ReturnType<ReturnType<typeof getDiscoverySource>['read']>> | null = null;
+  if (!outcome) {
+    try {
+      // A floor, so a budget spent on earlier waits still gives the stored read a chance.
+      discovery = await withDeadline(
+        getDiscoverySource().read(discoveryInput),
+        left(300),
+        'discovery snapshot',
+      );
+    } catch (error) {
+      timedOut = true;
+      // In production this is an outage, not a curiosity.
+      (getEnv().NODE_ENV === 'production' ? log.error : log.warn).call(
+        log,
+        { err: error },
+        'stored prices could not be read within the page budget',
+      );
+    }
+  }
   const snapshot = discovery?.snapshot ?? null;
 
   // The worker fills the cache; a page only says what it found missing or old.
@@ -481,6 +559,13 @@ export async function loadStagePage(
     sources,
     dataSource,
     unpriced: !outcome && snapshot === null,
+    notice: stageNoticeFor({
+      timedOut,
+      hasOutcome: outcome !== null,
+      snapshotAgeMs: snapshot?.ageMs ?? null,
+      hasSnapshot: snapshot !== null,
+    }),
+    localMode: isLocalMemoryMode(),
     pricesLoading: discovery?.pending ?? false,
     awaitingCountry,
     stage,
@@ -495,4 +580,25 @@ export async function loadStagePage(
     },
     navigation,
   };
+}
+
+/**
+ * Which honest state, if any, the page is in.
+ *
+ * A lookup that did not answer outranks everything: the other two would be
+ * claims about a store we could not read. Fresh results need no remark.
+ */
+export function stageNoticeFor(input: {
+  readonly timedOut: boolean;
+  readonly hasOutcome: boolean;
+  readonly hasSnapshot: boolean;
+  readonly snapshotAgeMs: number | null;
+}): StageNotice | null {
+  if (input.timedOut) return { kind: 'timeout' };
+  if (input.hasOutcome) return null;
+  if (!input.hasSnapshot) return { kind: 'none_stored' };
+  if (input.snapshotAgeMs !== null && input.snapshotAgeMs >= AGED_NOTICE_AFTER_MS) {
+    return { kind: 'aged', ageMs: input.snapshotAgeMs };
+  }
+  return null;
 }

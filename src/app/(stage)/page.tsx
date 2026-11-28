@@ -20,6 +20,9 @@ import { parseSearchForm } from '@/search/schema';
 import { resolveWorldRegion } from '@/search/world-regions';
 import { listPlaceableDestinations } from '@/search/destination-names';
 import { resolveImagery } from '@/providers/imagery';
+import { StageStatus } from '@/components/discovery/stage-status';
+import { stageNoticeText } from '@/discovery/stage-notice';
+import { withDeadlineOr } from '@/lib/deadline';
 import { imageryUrlFor } from '@/providers/imagery/url';
 import type { HeroRailItem } from '@/components/discovery/hero-rail';
 import destinationImages from '../../../public/img/destinations/manifest.json';
@@ -93,7 +96,14 @@ export default async function DiscoverPage({
    * on a cold cache may show gradients; the cards are designed for that, and
    * the next reader gets the pictures.
    */
-  const images = await resolveImagery(stage.cards.map((card) => card.point.destination));
+  const images = (
+    await withDeadlineOr(
+      resolveImagery(stage.cards.map((card) => card.point.destination)),
+      1500,
+      'imagery',
+      new Map<string, never>(),
+    )
+  ).value;
   const railCards = stage.cards.map((card) => ({
     ...card,
     image: images.get(card.point.destination) ?? null,
@@ -140,9 +150,16 @@ export default async function DiscoverPage({
    * list is older than 12 h the client asks the server action, which builds through the service.
    */
   const recoOrigin = (page.formDefaults.origins ?? 'VIE').split(',')[0]!.trim().toUpperCase();
-  const recoView = await peekHomeRecommendations(
-    homeRecommendationRequest(page.today, recoOrigin, page.formDefaults.currency || 'EUR'),
-  ).catch(() => null);
+  const recoView = (
+    await withDeadlineOr(
+      peekHomeRecommendations(
+        homeRecommendationRequest(page.today, recoOrigin, page.formDefaults.currency || 'EUR'),
+      ),
+      1500,
+      'recommendations',
+      null,
+    )
+  ).value;
 
   const query = new URLSearchParams(
     Object.entries(values).filter(
@@ -212,6 +229,7 @@ export default async function DiscoverPage({
         unpriced={page.unpriced}
         hasPricedTrips={page.recommended !== null}
         pricesLoading={page.pricesLoading}
+        unpricedMessage={page.notice ? stageNoticeText(page.notice) : undefined}
         viewAllHref={query ? `/explore?${query}` : '/explore'}
         originName={stage.originPoints[0]?.name ?? null}
         controls={{
@@ -247,8 +265,9 @@ export default async function DiscoverPage({
         exploreHref={query ? `/explore?${query}` : '/explore'}
       />
 
-      <Container size="wide" className="py-3">
+      <Container size="wide" className="flex flex-col gap-1 py-3">
         <UpdatedAgo ageMs={page.updatedAgeMs} />
+        <StageStatus notice={page.unpriced ? null : page.notice} localMode={page.localMode} />
       </Container>
 
       {recoView ? (

@@ -1,5 +1,6 @@
 import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
+import { boundRepositories } from './bounded';
 import { createMemoryRepositories } from './memory';
 import { createPostgresRepositories } from './postgres';
 import type { Repositories } from './repository';
@@ -40,19 +41,85 @@ const log = getLogger('db.factory');
  */
 declare global {
   var __voyagrRepositories: Repositories | undefined;
+  /** Set once the database proved unreachable and local mode switched to memory. */
+  var __voyagrLocalFallback: boolean | undefined;
+  var __voyagrDatabaseProbed: boolean | undefined;
+}
+
+/**
+ * May this process run without a database?
+ *
+ * Anywhere but production, or when somebody said so by name. Production never
+ * falls back: a store that is down must stay visible, not become a fresh empty
+ * one that loses what is written to it.
+ */
+export function localFallbackAllowed(): boolean {
+  const env = getEnv();
+  return env.NODE_ENV !== 'production' || env.LOCAL_MODE;
+}
+
+/**
+ * True when this process is running without a database on purpose: no
+ * `DATABASE_URL`, or one that could not be reached, in a mode that allows it.
+ * The pages say so, because prices here are fetched live and kept in memory.
+ */
+export function isLocalMemoryMode(): boolean {
+  if (!localFallbackAllowed()) return false;
+  return !getEnv().DATABASE_URL || globalThis.__voyagrLocalFallback === true;
+}
+
+/**
+ * Reach the database once, so local mode can notice it is not there.
+ *
+ * A page that makes no repository call (an anonymous visitor) would otherwise
+ * never find out. Local mode only, once per process, and a failure here is the
+ * answer rather than an error: the bounded repositories switch to memory.
+ */
+export async function probeDatabaseOnce(): Promise<void> {
+  if (globalThis.__voyagrDatabaseProbed || !localFallbackAllowed() || !getEnv().DATABASE_URL)
+    return;
+  globalThis.__voyagrDatabaseProbed = true;
+  try {
+    await getRepositories().preferences.find('00000000-0000-0000-0000-000000000000');
+  } catch {
+    // Not unreachable, just refused or malformed; nothing to learn from it.
+  }
 }
 
 export function getRepositories(): Repositories {
   if (!globalThis.__voyagrRepositories) {
     const env = getEnv();
+    let built: Repositories;
 
-    const built = env.DATABASE_URL ? createPostgresRepositories() : createMemoryRepositories();
-
-    if (!env.DATABASE_URL) {
+    if (env.DATABASE_URL) {
+      built = boundRepositories(createPostgresRepositories(), {
+        timeoutMs: env.DB_QUERY_TIMEOUT_MS,
+        ...(localFallbackAllowed()
+          ? {
+              fallback: () => {
+                const memory = createMemoryRepositories();
+                globalThis.__voyagrRepositories = memory;
+                return memory;
+              },
+              onFallback: () => {
+                globalThis.__voyagrLocalFallback = true;
+                log.warn('The database is unreachable; local mode switched to in-memory storage.');
+              },
+            }
+          : {}),
+      });
+    } else {
+      built = createMemoryRepositories();
       // Said plainly on every boot. Silently running on memory in something
       // that looks like production is how data disappears without anyone
       // noticing until it matters.
-      log.warn('DATABASE_URL is not set; using in-memory storage, which is lost on restart.');
+      if (env.NODE_ENV === 'production') {
+        log.error(
+          'DATABASE_URL is not set in production; using in-memory storage, lost on restart.',
+        );
+      } else {
+        log.warn('DATABASE_URL is not set; using in-memory storage, which is lost on restart.');
+      }
     }
 
     log.info({ backend: built.backend }, 'repositories initialised');
@@ -65,6 +132,8 @@ export function getRepositories(): Repositories {
 /** Test helper - drops the cached repositories so each test starts clean. */
 export function resetRepositories(): void {
   globalThis.__voyagrRepositories = undefined;
+  globalThis.__voyagrLocalFallback = undefined;
+  globalThis.__voyagrDatabaseProbed = undefined;
 }
 
 export { createMemoryRepositories } from './memory';

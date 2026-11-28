@@ -58,6 +58,8 @@ export interface DestinationRailProps {
   unpriced?: boolean;
   /** With `unpriced`: nothing is cached yet and the worker is filling it, not a failure. */
   pricesLoading?: boolean;
+  /** With `unpriced`: the page's own reason, which replaces the generic sentence. */
+  unpricedMessage?: string | undefined;
   /** The ranking and country controls, rendered beside the heading. */
   controls?: React.ReactNode;
   /** Anywhere was searched and no country is chosen yet: say what to do next. */
@@ -195,6 +197,7 @@ export function DestinationRail({
   clearHref,
   unpriced = false,
   pricesLoading = false,
+  unpricedMessage,
   controls,
   viewAllHref,
   awaitingCountry = false,
@@ -346,9 +349,10 @@ export function DestinationRail({
 
         {unpriced && !awaitingCountry && !needsDestination ? (
           <p role="status" className="text-muted text-[13px]">
-            {pricesLoading
-              ? 'Prices are not loaded yet. The globe shows these places without them.'
-              : 'Prices could not be produced just now, so the globe shows places without them. Try again in a moment, or run a search.'}
+            {unpricedMessage ??
+              (pricesLoading
+                ? 'Prices are not loaded yet. The globe shows these places without them.'
+                : 'Prices could not be produced just now, so the globe shows places without them. Try again in a moment, or run a search.')}
           </p>
         ) : null}
 

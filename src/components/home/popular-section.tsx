@@ -47,6 +47,8 @@ export interface PopularSectionProps {
   hasPricedTrips?: boolean;
   /** With `unpriced`: nothing is cached yet and the worker is filling it, not a failure. */
   pricesLoading?: boolean;
+  /** With `unpriced`: the page's own reason, which replaces the generic sentence. */
+  unpricedMessage?: string | undefined;
   viewAllHref?: string;
   /** The home airport's city, for "From Vienna tonight" and the empty state. */
   originName: string | null;
@@ -98,6 +100,7 @@ export function PopularSection({
   unpriced = false,
   hasPricedTrips = false,
   pricesLoading = false,
+  unpricedMessage,
   viewAllHref,
   originName,
   controls,
@@ -170,9 +173,10 @@ export function PopularSection({
 
         {unpriced ? (
           <p role="status" className="text-ink-muted text-[13px]">
-            {pricesLoading
-              ? 'Prices are not loaded yet. The globe shows these places without them.'
-              : 'Prices could not be produced just now, so the globe shows places without them. Try again in a moment, or run a search.'}
+            {unpricedMessage ??
+              (pricesLoading
+                ? 'Prices are not loaded yet. The globe shows these places without them.'
+                : 'Prices could not be produced just now, so the globe shows places without them. Try again in a moment, or run a search.')}
           </p>
         ) : null}
 
