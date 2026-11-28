@@ -71,6 +71,8 @@ export interface AppErrorOptions {
   cause?: unknown;
   /** Whether a retry could plausibly succeed. */
   retryable?: boolean;
+  /** For RATE_LIMITED: how long to wait, in seconds, when the source said or we can tell. */
+  retryAfterSeconds?: number;
 }
 
 export class AppError extends Error {
@@ -79,6 +81,7 @@ export class AppError extends Error {
   readonly publicMessage: string;
   readonly context: Record<string, unknown>;
   readonly retryable: boolean;
+  readonly retryAfterSeconds: number | null;
 
   constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
@@ -87,6 +90,7 @@ export class AppError extends Error {
     this.status = STATUS_BY_CODE[code];
     this.publicMessage = options.publicMessage ?? GENERIC_PUBLIC_MESSAGE[code];
     this.context = options.context ?? {};
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
     this.retryable =
       options.retryable ??
       (code === 'PROVIDER_TIMEOUT' ||

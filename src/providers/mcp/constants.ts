@@ -44,3 +44,8 @@ export const MCP_DEFAULT_DAILY_BUDGET = 200;
  * lookups carry on untouched. Pacing (`MCP_MIN_INTERVAL_MS`) applies to both, per process.
  */
 export const MCP_DEFAULT_REFRESH_BUDGET = 60;
+
+/** Rate-limit backoff (HTTP 429 or a rate-limit answer): base, cap, and how often it is retried. */
+export const MCP_RATE_LIMIT_BACKOFF_BASE_MS = 1000;
+export const MCP_RATE_LIMIT_BACKOFF_CAP_MS = 30_000;
+export const MCP_RATE_LIMIT_MAX_RETRIES = 2;

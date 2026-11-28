@@ -156,7 +156,7 @@ describe('createMcpClient', () => {
       maxConcurrent: 2,
     });
     const results = await Promise.all(
-      [1, 2, 3, 4, 5].map(() => client.callTool('search-flight', {})),
+      [1, 2, 3, 4, 5].map((n) => client.callTool('search-flight', { n })),
     );
     expect(results.every((r) => r.ok)).toBe(true);
     expect(peak).toBe(2);

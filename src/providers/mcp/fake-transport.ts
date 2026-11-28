@@ -11,7 +11,7 @@ export type FakeBehaviour =
   /** Answer with this text as the tool's text content. */
   | { readonly text: string }
   /** Fail the way the HTTP transport does for this status. */
-  | { readonly http: number }
+  | { readonly http: number; readonly retryAfter?: number }
   /** Never answer, so a timeout has to end the call. */
   | { readonly hang: true }
   /** The tool reports an error of its own. */
@@ -51,7 +51,15 @@ export class FakeMcpTransport implements Transport {
 
     if (message.method === 'tools/call') {
       const next = this.behaviour();
-      if ('http' in next) throw new StreamableHTTPError(next.http, `HTTP ${next.http}`);
+      if ('http' in next) {
+        const error = new StreamableHTTPError(next.http, `HTTP ${next.http}`);
+        if (next.retryAfter !== undefined) {
+          Object.assign(error, {
+            headers: new Headers({ 'retry-after': String(next.retryAfter) }),
+          });
+        }
+        throw error;
+      }
       if ('hang' in next) return;
       this.reply({
         jsonrpc: '2.0',

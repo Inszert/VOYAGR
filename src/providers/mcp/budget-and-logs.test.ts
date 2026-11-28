@@ -156,7 +156,7 @@ describe('the refresh has its own budget', () => {
     expect(transport.calls()).toBe(2);
     const refused = results[2]!;
     if (!refused.ok) expect(refused.error.code).toBe('RATE_LIMITED');
-    expect(lines.filter((l) => l.msg.startsWith('kiwi background refresh stopped'))).toHaveLength(
+    expect(lines.filter((l) => l.msg.startsWith('budget mcp.refresh refused a call'))).toHaveLength(
       1,
     );
 
@@ -184,7 +184,7 @@ describe('the refresh has its own budget', () => {
     clock.t += 24 * 3600 * 1000;
     expect((await refresh()).ok).toBe(true);
     await refresh();
-    expect(lines.filter((l) => l.msg.startsWith('kiwi background refresh stopped'))).toHaveLength(
+    expect(lines.filter((l) => l.msg.startsWith('budget mcp.refresh refused a call'))).toHaveLength(
       2,
     );
   });
