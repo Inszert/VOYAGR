@@ -1,99 +1,91 @@
-# Handoff: MCP-only flights run (branch feat/mcp-only-flights)
+# Handoff: production and local Kiwi prices (branch fix/prod-kiwi-prices)
 
-Read this first. The run is finished except for the items in "Not done" below. Nothing is pushed.
-`main` is untouched. Owner notes N1 to N8 are answered in `OWNER-NOTES.md` with a Done or Blocked line each.
+Read this first. Branch `fix/prod-kiwi-prices` (from `510b0a7`, which is already on `main`). Commits
+`788d4f1`, `dd6fc07`, `6c8ca6a`, `0feec60`. Nothing from this branch is pushed. Ask before any push to
+`main`, and before any write to a production database.
 
-## How to review
+## Causes, as far as the evidence goes
 
-- `git log --oneline main..feat/mcp-only-flights` lists the run's commits.
-- `npm run typecheck && npm run lint && npx vitest run --testTimeout=60000`
-- `npx playwright test --workers=4` (production build, `PLAYWRIGHT_CHANNEL=chrome`, port via `PLAYWRIGHT_PORT`)
-- Evidence files: `docs/autonomous-run/DECISIONS.md`, `PROGRESS.md` (dated verification log),
-  `E2E-TRIAGE.md` (the 29 failures, with commands and output lines from a clean `main`).
+1. **Production tables "missing" while migrations say applied.** `scripts/migrate.mjs` records each
+   applied file in `schema_migrations` in the database `DATABASE_URL` points at, and never checks that
+   the tables exist. The app reads the same variable (`src/db/client.ts`) and no migration names a schema.
+   So the two services are almost certainly pointed at different databases (or a database that was
+   replaced when Postgres moved to `postgres-ssl:18`). I could not see Railway, so this is not proven.
+   Fix in code: the runner now verifies every table any migration creates, prints the database,
+   user, schema and search path (never the URL or host), and fails. The worker refuses to start when
+   tables are missing. `/api/health` reports `database.schema` as `missing:[...]` and goes degraded.
+2. **"kiwi answer not usable" on Railway.** Kiwi answers `"Something went wrong."` with zero
+   itineraries over a healthy connection. Measured on this machine: three of four asks failed, one
+   returned 15 itineraries. The schema accepts the valid answer (fixture test). Fix: one retry, through
+   the same pacing and budget (`510b0a7`). Log lines now say what happened, for example
+   `kiwi answer unusable: server said something went wrong (no itineraries) (attempt 2 of 2, giving up)`,
+   and an MCP failure logs its HTTP status and the start of its message (`dd6fc07`).
+3. **About one call a second in the worker.** The client paces calls at one per second per process.
+   The background refresh spent the same daily budget as the web app (200 per process, in memory), so
+   a refresh round drained it in minutes and every lookup then failed. Fix: the refresh has its own
+   budget, `KIWI_REFRESH_DAILY_BUDGET` (default 60; 0 stops it), read through `src/lib/env.ts`
+   (`0feec60`). `DISCOVERY_REFRESH_ENABLED` now defaults to false (`dd6fc07`).
+4. **Explore takes 30 seconds on "Looking for trips".** Store queries and the stage loader had no
+   deadline. Fix: store queries are bounded (`DB_QUERY_TIMEOUT_MS`, default 3000), the stage page has a
+   4 s budget, and a page whose data is late says why: "Live prices did not load in time. Try again in
+   a moment." or "No stored prices yet for these dates…" (`6c8ca6a`).
+5. **Local: "(demo data)" prices and the database host that cannot be reached.** Locally, `LOCAL_MODE`
+   or an unset or unreachable `DATABASE_URL` (outside production) now uses memory and shows
+   "Local mode: no database, prices are fetched live and kept in memory." In production there is no
+   silent fallback. The mock guards already block fixtures in production. "(demo data)" only shows
+   for mock provenance.
+6. **Home "Sharm El Sheikh from EUR 362".** Not proven. It can come from the mock discovery snapshot
+   (labelled as demo data) or from the stored recommendations list. Check the label on the production
+   page: a plain price with no "demo" label would be the stored list.
 
-## Built (committed)
+## Verified (real runs, this machine)
 
-1. Kiwi MCP client (`src/providers/mcp/client.ts`): 5 s timeout, bounded retries with jitter, circuit
-   breaker, fixed host. Tests use a fake transport.
-2. Kiwi adapter (`src/providers/flights/kiwi-mcp.ts`): schema-checked; malformed offers are dropped and
-   counted. Contract tests use one recorded real response (`src/providers/mcp/fixtures/`, VIE to LIS).
-3. 12-hour read path (`kiwi-read-path.ts`): cache, then Postgres, then MCP, then a stale value labelled
-   with its age, then an honest "no data". Single-flight in process. Migration `0016_kiwi_offers.sql`.
-4. Flight provider: `FLIGHT_PROVIDER=kiwi-mcp` is the default. Legacy providers are refused in
-   production unless `ALLOW_LEGACY_FLIGHT_PROVIDERS=true`.
-5. Nightly cleanup (`cleanup.nightly`, 03:00 UTC by default): removes past-departure offers, keeps the
-   aggregates. Migration `0017_route_graph.sql`.
-6. Hub comparison: maths in `src/core/hub/`, shown on Explore as a saving line only when a nearby
-   airport's stored price is material (`2d248da`). Reads stored prices only and covers the top result.
-   EUR only, because the transfer estimate has no rate to convert.
-7. Price-drop alerts: detection in `src/core/alerts/`, run only after a fresh MCP lookup, never on a
-   timer (`6f76110`, observer in `src/watches/price-drop-observer.ts`). Migration `0018_price_alerts.sql`.
-   The baseline is in process memory, so a restart loses it.
-8. Recommendations: the home page shows the stored list, peeked on render with zero MCP calls; a server
-   action rebuilds it only when stale, through the service (`2d248da`, `feaeeb6`). Migration `0019`.
-9. Lazy globe: draws stored routes only. Clicking a route opens the offers panel and runs the read
-   path once.
-10. Docs updated from the code: README, architecture, provider policy, runbook, STATUS (`133ccf9`).
-11. UI polish on the new surfaces: hub line, recommendations, route offers panel, route dialog
-    (`feaeeb6`).
+- Kiwi, direct call, VIE to AYT 12 to 19 Dec, 2 adults, EUR: 15 offers in 823 ms, 1 call. Earlier
+  the same query failed 3 of 4 times, so retries are needed.
+- Local app on port 3300 (dev server, current code):
+  - VIE to AYT 12 to 19 Dec, first load: "Live prices did not load in time" after about 11 s. The
+    search keeps running after the page gives up.
+  - The same search, second and third loads: "51 trips match", prices from €358, about 7 s each
+    in the browser.
+  - VIE to Anywhere, no country: "Anywhere is a lot of places. Choose a country above…". No offers until a
+    country is picked (by design).
+- Unit tests on `0feec60`: 277 files, 3230 passed, 3 skipped. Typecheck and eslint pass.
+- Full end-to-end suite at 4 workers: 298 passed, 1 failed, 1 skipped. The failure is
+  "the trip summary on a phone": the 4 s page budget can fire under four workers, and the bar then
+  does not render. It passes 3 of 3 alone. Not fixed; decide whether the e2e run needs a longer budget or
+  the page should keep the last results.
 
-## Verified (evidence, last pass 2026-11-28)
+## Not verified
 
-- `npm run typecheck`: exit 0.
-- `npm run lint`: exit 0. The first attempt failed only because eslint was reading `.next-n7`, a build
-  folder from the UI pass; it was removed (ignored by git).
-- `npx vitest run --testTimeout=60000`: 271 files passed; 3193 tests passed, 3 skipped (the Postgres
-  contract cases, which need a database).
-- Full end-to-end suite (`--workers=4`, production build, port 3200): 298 passed, 1 failed, 1 skipped.
-  The failure was a timing bug in the test, `pages.spec.ts` "does not move the search bar when the page
-  hydrates". It is fixed in `6e7c4db` and passed 8 of 8 under load. **The full suite was not run again
-  after that fix.**
-- The 29 tests that failed on this branch in the earlier run were run on a clean `main` worktree (own
-  `npm ci`): 0 failed on main, 28 passed, 1 does not exist on main. So none of them was already failing
-  on main. The commands and output lines are in `E2E-TRIAGE.md` (`effeba3`).
-- Production build (`FLIGHT_PROVIDER=kiwi-mcp`): compiled before the last UI commits. Not re-run after them.
-- Browser, once: dragging the globe made no request to mcp.kiwi.com or a flight endpoint; one click on
-  the VIE to LIS route made one `/api/route-offers` request.
+- Railway itself: which database each service reaches, the variables, the deploy. None of it from here.
+- `scripts/migrate.mjs` against a real database (checked with `node --check` only).
+- Visual QA of the new honest messages at 390 and 1440 (not done).
+- Kiwi's terms of use (unchecked; required before public launch).
+- `.env.example`: agents are denied access to it, so it is not checked and not edited. Please check it.
 
-## Not done
+## Steps for you (Railway, read-only first)
 
-- **N3 `.env.example` (owner):** agents are denied access to this file, so it has not been checked.
-  Look for a duplicate `FLIGHT_PROVIDER` line and for placeholders that conflict.
-- **N4 optimisation: skipped, for time.** No measurements were taken, so `OPTIMISATION.md` does not exist.
-  Nothing is known about MCP calls per scenario or the cache hit rate per layer. The Redis lock and the
-  Redis-held budget are still in memory.
-- **N7 real-page check: partly done.** The new surfaces were checked on a temporary preview page at
-  1440, 768 and 390, with no horizontal overflow. The real Home and Explore pages with stored prices
-  were not checked, because no database is reachable here.
-- **Postgres:** migrations 0016 to 0019 and their Postgres repositories have run only against the memory
-  backend. Nothing ran against a real database.
-- **Kiwi terms:** unverified. Check them before any public launch. The booking link is Kiwi's own; it is
-  not an affiliate link.
-- **Test wording changed for the redesign (`a0409e1`):** about 20 e2e tests were updated to the redesigned
-  Explore and Stays wording, and the reasons are in `DECISIONS.md`. Please review them: they changed
-  expectations, not behaviour, but a change of wording is exactly what the owner note N8 asks to be
-  checked.
-- **devmap.html:** not updated in this pass, against the project rule to keep it current.
-- **Flaky under load:** two account tests and one search test failed only at 8 workers, and passed at 2.
-  The suite should run at 4 workers or fewer.
+1. On the database the **web** service's `DATABASE_URL` reaches, run (names only, nothing is printed
+   about the URL):
+   - `SELECT current_database(), current_schema();`
+   - `SELECT name FROM schema_migrations;`
+   - `SELECT to_regclass('public.kiwi_offers');`
+   Do the same for the **worker** and for the migration job. If the three answers differ, the services
+   point at different databases: point them at the same one.
+2. If `to_regclass` is null on the database the app uses, the schema has to be applied there. That
+   writes to production, so ask first; then run `npm run db:migrate` with that database's `DATABASE_URL`.
+3. Variables to set on web and worker (names and suggested values, no secrets):
+   - `FLIGHT_PROVIDER=kiwi-mcp` (not a legacy value)
+   - `DISCOVERY_REFRESH_ENABLED=false` (the default now; set it explicitly)
+   - `KIWI_MCP_DAILY_BUDGET=200` (web lookups), `KIWI_REFRESH_DAILY_BUDGET=60` (worker refresh)
+   - `DB_QUERY_TIMEOUT_MS=3000`
+   - `LOCAL_MODE` must NOT be set in production.
+4. `.env.example`: please make sure it lists these names with placeholders only, and has one
+   `FLIGHT_PROVIDER` line.
+5. Deploy: push to `main` only after you say yes.
 
-## Not run
+## Local
 
-- `npm run build` in its final form (the production build after the last UI commits).
-- The full e2e suite after the hydration test fix (`6e7c4db`).
-
-## Note on the local `.env` and a running server
-
-The local `.env` sets a legacy flight provider, which production refuses. Set `FLIGHT_PROVIDER=kiwi-mcp` in
-the real environment before deploying. A `next start` server from this repo was still listening on port
-3100 at the end of the run. It was left running, because it may be your local test app.
-
-## Suggested next steps (for the owner)
-
-1. Check `.env.example` for a duplicate `FLIGHT_PROVIDER` line (N3).
-2. Decide whether the Kiwi terms allow this use. If not, stop before any launch.
-3. Run `npm run test:e2e` once more on this branch, at 4 workers, and check the result.
-4. Run the migrations against a real Postgres and the Postgres contract tests.
-5. Check the real Home and Explore pages with stored prices (N7).
-6. Review the redesign test-wording changes listed above.
-7. Then optimisation (N4): measure MCP calls per scenario and the cache hit rates before changing anything.
+- `npm run dev` on this machine uses memory when the database is unreachable, and says so on the page.
+- `.env` on this machine: please remove or fix any duplicate or legacy `FLIGHT_PROVIDER` line (not read by
+  the agents).
