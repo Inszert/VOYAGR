@@ -98,3 +98,9 @@ Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiw
 - Refusals log once per window with limiter, used, left and reset (`mcp.web`, `mcp.refresh`, `day-prices`). MCP daily and day-price per-minute budgets use Redis INCR/EXPIRE when REDIS_URL is set, in-memory otherwise. 429 backoff (1 s base, 30 s cap, jitter, Retry-After, 2 retries). Identical concurrent MCP calls share one attempt.
 - New tests: window-budget 5, rate-limit 8, read-path rate-limited refresh 1. `npx vitest run src/providers src/cache src/search --testTimeout=60000`: 74 files, 1040 tests passed (before the new read-path test was counted: see commit). `npx tsc --noEmit` exit 0; `npx eslint` on src/lib, src/providers, src/cache, src/search/day-prices.ts exit 0.
 - Not verified: Redis on Railway (only a fake counter store was used); the real server's Retry-After (the SDK error exposes no headers).
+
+### Real-run evidence (local, 2026-11-29, HTTP, no browser)
+- VIE to AYT 12 to 19 Dec: prices rendered in about 2.1 s (€432.34 and others).
+- VIE to Anywhere, no country: honest message in 0.6 s.
+- VIE to MLA (5 Dec to 18 Feb, 4 to 14 nights, maxBudget 6500): first request "Live prices did not load in time" at 4.7 s. The background search finished after 28 s (13 provider calls, 51 candidates). A later request rendered MLA prices (€331 per person, €661 for two), but took 120 s, because the page also waits on the price calendar, which calls Kiwi month by month and is not bounded by the page budget.
+- Kiwi answers with "currency": null for empty results (for example 28 Dec to 1 Jan). The schema rejects them as "unrecognised", so those dates log a failure. Schema bug, to fix.
