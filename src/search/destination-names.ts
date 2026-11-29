@@ -340,6 +340,14 @@ const POPULAR_AIRPORTS: Readonly<Record<string, string>> = {
   CUZ: 'Cusco',
 };
 
+let knownCodes: ReadonlySet<string> | null = null;
+
+/** Whether the catalogue knows this three-letter code (any case). */
+export function isKnownAirport(code: string): boolean {
+  knownCodes ??= new Set(listAirports().map((airport) => airport.code));
+  return knownCodes.has(code.toUpperCase());
+}
+
 /** One airport a person can type, and what to show them while they type it. */
 export interface AirportSuggestion {
   readonly code: AirportCode;

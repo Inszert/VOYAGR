@@ -506,6 +506,10 @@ export function parsePartWeights(
   return isDefaultPartWeights(weights) ? undefined : weights;
 }
 
+function unknownAirportMessage(code: string): string {
+  return `${code} is not an airport we know. Pick one from the list.`;
+}
+
 export function parseSearchForm(
   input: Readonly<Record<string, string | undefined>>,
   /**
@@ -527,7 +531,11 @@ export function parseSearchForm(
    * a saved watch); on for what a visitor typed or picked. Origins are always
    * held to five.
    */
-  options: { readonly limitDestinations?: boolean } = {},
+  options: {
+    readonly limitDestinations?: boolean;
+    /** When given, every typed code must pass it, or its field says which code is unknown. */
+    readonly isAirport?: (code: string) => boolean;
+  } = {},
 ): Result<{ request: SearchRequest; values: SearchFormValues }, SearchFormErrors> {
   /*
    * `anywhere` becomes a list before validation, not after.
@@ -550,6 +558,10 @@ export function parseSearchForm(
   const origins = parsePlaceList(withDates.origins, 'origins');
   if (origins.ok) base = { ...base, origins: formatPlaceList(origins.tokens) };
   else if (origins.reason !== 'empty') placeErrors.origins = origins.error;
+  if (origins.ok && options.isAirport) {
+    const unknown = origins.tokens.find((code) => !options.isAirport?.(code));
+    if (unknown) placeErrors.origins = unknownAirportMessage(unknown);
+  }
 
   if (!resolveRegion?.(withDates.destinations)) {
     const destinations = parsePlaceList(withDates.destinations, 'destinations', {
@@ -557,6 +569,10 @@ export function parseSearchForm(
     });
     if (destinations.ok && !isAnywhere(withDates.destinations)) {
       base = { ...base, destinations: formatPlaceList(destinations.tokens) };
+      const unknown = options.isAirport
+        ? destinations.tokens.find((code) => !options.isAirport?.(code))
+        : undefined;
+      if (unknown) placeErrors.destinations = unknownAirportMessage(unknown);
     } else if (!destinations.ok && destinations.reason !== 'empty') {
       placeErrors.destinations = destinations.error;
     }

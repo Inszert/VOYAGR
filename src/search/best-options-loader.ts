@@ -1,3 +1,4 @@
+import { isKnownAirport } from './destination-names';
 import { addDays, daysBetween } from '@/core/dates';
 import type { PairRef, PricedCandidate } from '@/core/best-options';
 import { connectionCount } from '@/core/trip/legs';
@@ -272,8 +273,12 @@ export async function loadBestOptions(
   request: BestOptionsRequest,
   deps: BestOptionsDeps,
 ): Promise<BestOptionsLoad> {
-  const origins = [...new Set(request.origins.map((code) => code.toUpperCase()))];
-  const destinations = [...new Set(request.destinations.map((code) => code.toUpperCase()))];
+  // A code the catalogue does not know never reaches Kiwi: it would spend a live call on nothing.
+  const known = (code: string) => isKnownAirport(code);
+  const origins = [...new Set(request.origins.map((code) => code.toUpperCase()))].filter(known);
+  const destinations = [...new Set(request.destinations.map((code) => code.toUpperCase()))].filter(
+    known,
+  );
   const pairs: PairRef[] = origins.flatMap((origin) =>
     destinations.map((destination) => ({ origin, destination })),
   );

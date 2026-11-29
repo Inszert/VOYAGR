@@ -17,6 +17,7 @@ import { requestCacheRefresh } from '@/cache/request-refresh';
 import { ageOf } from '@/core/freshness';
 import {
   listAirports,
+  isKnownAirport,
   listPlaceableDestinations,
   resolveDestinationNames,
   type AirportSuggestion,
@@ -249,7 +250,7 @@ export async function loadStagePage(
       withRouteDefaults(values, today, defaults),
       listPlaceableDestinations(),
       resolveWorldRegion,
-      { limitDestinations: values[PLACE_LIMIT_FIELD] === '1' },
+      { limitDestinations: values[PLACE_LIMIT_FIELD] === '1', isAirport: isKnownAirport },
     );
 
     if (parsed.ok) {

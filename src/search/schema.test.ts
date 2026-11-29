@@ -461,3 +461,50 @@ describe('chosenTripLengthSummary', () => {
     );
   });
 });
+
+describe('parseSearchForm: unknown airport codes', () => {
+  const known = (code: string) => ['VIE', 'AYT'].includes(code);
+
+  it('names an unknown origin on its own field and says nothing about the others', () => {
+    const result = parseSearchForm(
+      { ...valid, origins: 'QQQ,VIE', destinations: 'AYT' },
+      [],
+      undefined,
+      {
+        isAirport: known,
+      },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.origins).toBe('QQQ is not an airport we know. Pick one from the list.');
+    expect(result.error.destinations).toBeUndefined();
+  });
+
+  it('names an unknown destination', () => {
+    const result = parseSearchForm(
+      { ...valid, origins: 'VIE', destinations: 'AYT,ZZZ' },
+      [],
+      undefined,
+      {
+        isAirport: known,
+      },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.destinations).toBe(
+      'ZZZ is not an airport we know. Pick one from the list.',
+    );
+  });
+
+  it('accepts known codes', () => {
+    const result = parseSearchForm(
+      { ...valid, origins: 'VIE', destinations: 'AYT' },
+      [],
+      undefined,
+      {
+        isAirport: known,
+      },
+    );
+    expect(result.ok).toBe(true);
+  });
+});

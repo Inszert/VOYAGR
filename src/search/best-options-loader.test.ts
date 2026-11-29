@@ -127,6 +127,18 @@ describe('loadBestOptions', () => {
     expect(result.pairs).toEqual([{ origin: 'BUD', destination: 'AYT' }]);
   });
 
+  it('makes no call for a code the catalogue does not know', async () => {
+    const { callTool, deps } = setup();
+    const result = await loadBestOptions(
+      { ...REQUEST, origins: ['QQQ', 'VIE'], destinations: ['AYT'] },
+      deps,
+    );
+
+    expect(callTool).toHaveBeenCalledTimes(1);
+    expect(callTool.mock.calls[0]?.[1].flyFrom).toBe('VIE');
+    expect(result.pairs).toEqual([{ origin: 'VIE', destination: 'AYT' }]);
+  });
+
   it('keys storage by the sorted places and the nights', () => {
     expect(destinationKey(['spu', 'AYT', 'MLA', 'AYT'], 4, 14)).toBe('AYT,MLA,SPU@4-14');
   });
