@@ -27,6 +27,7 @@ import { refreshRecommendations } from '@/app/actions/recommendations';
 import {
   homeRecommendationRequest,
   peekHomeRecommendations,
+  recommendationOrigin,
 } from '@/search/recommendation-runtime';
 import { resolveDestinationNames } from '@/search/destination-names';
 import { Container } from '@/components/ui';
@@ -172,7 +173,7 @@ export default async function DiscoverPage({
    * The lazily built list: served from storage here, so a render makes no MCP call. If the stored
    * list is older than 12 h the client asks the server action, which builds through the service.
    */
-  const recoOrigin = (page.formDefaults.origins ?? 'VIE').split(',')[0]!.trim().toUpperCase();
+  const recoOrigin = recommendationOrigin(page.formDefaults.origins);
   const recoView = (
     await withDeadlineOr(
       peekHomeRecommendations(

@@ -3,6 +3,7 @@ import { createMemoryRepositories } from '@/db/memory';
 import { AppError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import type { McpClient } from '@/providers/mcp/client';
+import { KIWI_ANSWER_ATTEMPTS } from '@/providers/flights/kiwi-mcp';
 import {
   createDailyCallBudget,
   RecommendationService,
@@ -53,6 +54,8 @@ const ANSWER = JSON.stringify({
   currency: 'EUR',
   itineraries: [itinerary('a', 'LIS', 120.5), itinerary('b', 'LIS', 99), itinerary('c', 'BCN', 80)],
 });
+
+const WRONG = JSON.stringify({ currency: 'EUR', itineraries: [], error: 'Something went wrong' });
 
 function fakeClient(answer: () => ReturnType<McpClient['callTool']>) {
   const callTool = vi.fn(answer);
@@ -166,6 +169,31 @@ describe('lazy recommendations', () => {
     expect(callTool).toHaveBeenCalledTimes(1);
     expect(view.status).toBe('fresh');
     expect(view.items.length).toBeGreaterThan(0);
+  });
+
+  it('asks again when Kiwi answers with a server error, up to the adapter attempts', async () => {
+    let asked = 0;
+    const { service, callTool } = setup(() => {
+      asked += 1;
+      return Promise.resolve(ok({ text: asked < 3 ? WRONG : ANSWER }));
+    });
+
+    const view = await service.ensure(REQUEST);
+
+    expect(callTool).toHaveBeenCalledTimes(3);
+    expect(view.status).toBe('fresh');
+    expect(view.items.length).toBeGreaterThan(0);
+  });
+
+  it('gives up after the attempts and keeps the stale list', async () => {
+    const { repos, service, callTool } = setup(() => Promise.resolve(ok({ text: WRONG })));
+    await seed(repos, 14 * HOUR);
+
+    const view = await service.ensure(REQUEST);
+
+    expect(callTool).toHaveBeenCalledTimes(KIWI_ANSWER_ATTEMPTS);
+    expect(view.items.map((i) => i.destination)).toEqual(['OLD']);
+    expect(view.refreshFailed).toBe('error');
   });
 
   it('a failed generation keeps the stale list and labels its age', async () => {

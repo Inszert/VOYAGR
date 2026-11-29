@@ -11,7 +11,14 @@ import type {
 } from '@/db/repository';
 import { getLogger } from '@/lib/logger';
 import type { McpClient } from '@/providers/mcp/client';
-import { mapReturnItinerary, parseSearchFlight, toKiwiDate } from '@/providers/flights/kiwi-mcp';
+import {
+  KIWI_ANSWER_ATTEMPTS,
+  mapReturnItinerary,
+  parseSearchFlight,
+  toKiwiDate,
+  type ParsedSearch,
+  type UnusableAnswer,
+} from '@/providers/flights/kiwi-mcp';
 import { KIWI_OFFERS_SCHEMA_VERSION } from '@/providers/flights/kiwi-read-path';
 
 /**
@@ -171,7 +178,7 @@ export class RecommendationService {
     request: RecommendationRequest,
     key: RecommendationListKey,
   ): Promise<{ items: RecommendationItem[]; generatedAt: IsoDateTime } | null> {
-    const called = await this.options.client.callTool('search-flight', {
+    const args = {
       flyFrom: key.origin,
       flyTo: 'anywhere',
       departureDate: toKiwiDate(request.from),
@@ -182,16 +189,23 @@ export class RecommendationService {
       adults: request.adults,
       currency: key.currency,
       sort: 'price',
-    });
-    if (!called.ok) {
-      log.warn({ code: called.error.code }, 'recommendation generation failed; keeping list');
-      return null;
+    };
+    // Kiwi answers "something went wrong" with nothing in it on about half its asks: ask again,
+    // as the adapter does, up to KIWI_ANSWER_ATTEMPTS. A failed call is not asked again.
+    let generatedAt = new Date(this.now()).toISOString();
+    let parsed: ParsedSearch<FlightOffer> | UnusableAnswer | null = null;
+    for (let attempt = 1; attempt <= KIWI_ANSWER_ATTEMPTS; attempt += 1) {
+      const called = await this.options.client.callTool('search-flight', args);
+      if (!called.ok) {
+        log.warn({ code: called.error.code }, 'recommendation generation failed; keeping list');
+        return null;
+      }
+      generatedAt = new Date(this.now()).toISOString();
+      parsed = parseSearchFlight<FlightOffer>(called.value.text, generatedAt, mapReturnItinerary);
+      if (!('failed' in parsed) || parsed.failed !== 'server_error') break;
     }
-
-    const generatedAt = new Date(this.now()).toISOString();
-    const parsed = parseSearchFlight(called.value.text, generatedAt, mapReturnItinerary);
-    if ('failed' in parsed) {
-      log.warn({ reason: parsed.failed }, 'recommendation answer not usable');
+    if (!parsed || 'failed' in parsed) {
+      log.warn({ reason: parsed?.failed }, 'recommendation answer not usable');
       return null;
     }
 

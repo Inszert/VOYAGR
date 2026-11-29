@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import type { RecommendationListRow } from '@/db/repository';
 import type { McpClient } from '@/providers/mcp/client';
 import {
+  DEFAULT_RECOMMENDATION_ORIGIN,
   lazyMcpClient,
   peekHomeRecommendations,
+  recommendationOrigin,
   refreshHomeRecommendations,
 } from './recommendation-runtime';
 import { RecommendationService } from './recommendations';
@@ -107,5 +109,17 @@ describe('page render paths', () => {
     const offenders = [...pages, ...loaders].filter((f) => forbidden.test(readFileSync(f, 'utf8')));
     expect(pages.length).toBeGreaterThan(5);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('the home list origin', () => {
+  it('is Kosice (KSC), not Vienna, when nothing else is named', () => {
+    expect(DEFAULT_RECOMMENDATION_ORIGIN).toBe('KSC');
+    expect(recommendationOrigin(undefined)).toBe('KSC');
+    expect(recommendationOrigin('')).toBe('KSC');
+  });
+
+  it('is the first listed origin otherwise', () => {
+    expect(recommendationOrigin('bud, ksc')).toBe('BUD');
   });
 });

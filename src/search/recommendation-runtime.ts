@@ -54,6 +54,15 @@ export function getRecommendationService(): RecommendationService {
   return globalThis.__voyagrRecommendationService;
 }
 
+/** The home page's list is for this airport until the visitor names another (owner's default). */
+export const DEFAULT_RECOMMENDATION_ORIGIN = 'KSC';
+
+/** The first airport of a comma list of origins, upper-case, or the default. */
+export function recommendationOrigin(origins: string | null | undefined): string {
+  const first = (origins ?? '').split(',')[0]?.trim().toUpperCase();
+  return first ? first : DEFAULT_RECOMMENDATION_ORIGIN;
+}
+
 /** The home page's list request: the first listed origin, a month of departures, short stays. */
 export function homeRecommendationRequest(
   today: IsoDate,
