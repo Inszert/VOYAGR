@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryCacheStore } from '@/cache/memory';
+import { createMemoryRepositories } from '@/db/memory';
+import { createLimiter } from '@/lib/concurrency';
+import { ok } from '@/lib/result';
+import type { McpClient } from '@/providers/mcp/client';
+import {
+  BEST_OPTIONS_MAX_LIVE_CALLS,
+  destinationKey,
+  loadBestOptions,
+  type BestOptionsDeps,
+  type BestOptionsRequest,
+} from './best-options-loader';
+
+const FIXTURE = readFileSync(
+  fileURLToPath(
+    new URL('../providers/mcp/fixtures/kiwi-search-flight-vie-ayt-return.raw.txt', import.meta.url),
+  ),
+  'utf8',
+);
+
+const REQUEST: BestOptionsRequest = {
+  origins: ['KSC', 'BUD', 'VIE'],
+  destinations: ['AYT', 'MLA', 'SPU'],
+  earliestDeparture: '2026-12-05',
+  latestReturn: '2027-02-18',
+  minNights: 4,
+  maxNights: 14,
+  passengers: 2,
+  currency: 'EUR',
+};
+
+function setup(overrides: Partial<BestOptionsDeps> = {}, text: string = FIXTURE) {
+  const callTool = vi.fn(async (_name: string, _args: Record<string, unknown>) => ok({ text }));
+  const client = { callTool, close: async () => undefined } as unknown as McpClient;
+  const deps: BestOptionsDeps = {
+    client,
+    cache: new MemoryCacheStore(),
+    repository: createMemoryRepositories().kiwiOffers,
+    limiter: createLimiter(2),
+    ...overrides,
+  };
+  return { callTool, deps };
+}
+
+describe('loadBestOptions', () => {
+  it('makes one call per origin, each with a comma list of destinations and one_for_city', async () => {
+    const { callTool, deps } = setup();
+
+    await loadBestOptions(REQUEST, deps);
+
+    expect(callTool).toHaveBeenCalledTimes(3);
+    const args = callTool.mock.calls.map((call) => call[1]);
+    expect(args.map((a) => a.flyFrom).sort()).toEqual(['BUD', 'KSC', 'VIE']);
+    for (const a of args) {
+      expect(a.flyTo).toBe('AYT,MLA,SPU');
+      expect(a.one_for_city).toBe(true);
+      expect(a.nights_in_dst_from).toBe(4);
+      expect(a.nights_in_dst_to).toBe(14);
+      expect(a.adults).toBe(2);
+      // Never a comma list of origins: that would mix airports within one trip.
+      expect(String(a.flyFrom)).not.toContain(',');
+    }
+  });
+
+  it('holds the page-view cap and says how many combinations wait', async () => {
+    const { callTool, deps } = setup({ maxLiveCalls: 2 });
+    const five: BestOptionsRequest = { ...REQUEST, origins: ['KSC', 'BUD', 'VIE', 'BTS', 'TAT'] };
+
+    const result = await loadBestOptions(five, deps);
+
+    expect(callTool).toHaveBeenCalledTimes(2);
+    expect(result.coverage.liveCalls).toBe(2);
+    expect(result.coverage.capped).toBe(true);
+    expect(result.coverage.combinations).toBe(15);
+    expect(result.coverage.waiting).toBe(15 - result.coverage.priced);
+    expect(result.summary).toContain('of 15 combinations checked');
+    expect(result.summary).toContain('waiting for a price check');
+    expect(result.summary).toContain('limited per visit');
+    // Every pair is still there to be listed, priced or not.
+    expect(result.pairs).toHaveLength(15);
+  });
+
+  it('has a default cap of six live calls', () => {
+    expect(BEST_OPTIONS_MAX_LIVE_CALLS).toBe(6);
+  });
+
+  it('serves a second view from storage with no live call', async () => {
+    const { callTool, deps } = setup();
+    const first = await loadBestOptions(REQUEST, deps);
+    callTool.mockClear();
+
+    const second = await loadBestOptions(REQUEST, deps);
+
+    expect(callTool).not.toHaveBeenCalled();
+    expect(second.coverage.liveCalls).toBe(0);
+    expect(second.coverage.fromStorage).toBe(3);
+    expect(second.candidates.length).toBe(first.candidates.length);
+  });
+
+  it('goes out at the budget with what storage has, and says a place is still running', async () => {
+    const never = vi.fn(() => new Promise<never>(() => undefined));
+    const { deps } = setup({
+      client: { callTool: never, close: async () => undefined } as unknown as McpClient,
+      budgetMs: 20,
+    });
+
+    const result = await loadBestOptions(REQUEST, deps);
+
+    expect(result.candidates).toEqual([]);
+    expect(result.coverage.stillRunning).toBe(3);
+    expect(result.summary).toContain('0 of 9 combinations checked, 9 waiting');
+    expect(result.summary).toContain('still being checked');
+  });
+
+  it('reads a pair from the offer, never from the origin that was asked', async () => {
+    const { deps } = setup();
+    const result = await loadBestOptions(
+      { ...REQUEST, origins: ['BUD'], destinations: ['AYT'] },
+      deps,
+    );
+
+    // The fixture's trips fly VIE to AYT; BUD was not asked for that pair, so it is not claimed.
+    expect(result.candidates).toEqual([]);
+    expect(result.pairs).toEqual([{ origin: 'BUD', destination: 'AYT' }]);
+  });
+
+  it('keys storage by the sorted places and the nights', () => {
+    expect(destinationKey(['spu', 'AYT', 'MLA', 'AYT'], 4, 14)).toBe('AYT,MLA,SPU@4-14');
+  });
+});

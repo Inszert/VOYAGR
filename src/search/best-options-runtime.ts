@@ -1,0 +1,43 @@
+import { getCacheStore } from '@/cache';
+import { getRepositories } from '@/db';
+import { getEnv } from '@/lib/env';
+import { createLimiter, type Limiter } from '@/lib/concurrency';
+import { lazyMcpClient } from './recommendation-runtime';
+import {
+  loadBestOptions,
+  type BestOptionsLoad,
+  type BestOptionsRequest,
+} from './best-options-loader';
+import type { McpClient } from '@/providers/mcp/client';
+
+/**
+ * The best-options loader as the Explore page uses it.
+ *
+ * The MCP client is built on its first call and never before, so a view answered from storage builds
+ * none. One limiter for the whole process: Kiwi is one provider, and one impatient visitor must not
+ * become a rate-limit outage.
+ */
+
+declare global {
+  var __voyagrBestOptionsClient: McpClient | undefined;
+  var __voyagrBestOptionsLimiter: Limiter | undefined;
+}
+
+/** Two best-options calls at once across the process; the MCP client still paces them. */
+const CONCURRENT_CALLS = 2;
+
+export function loadBestOptionsForPage(request: BestOptionsRequest): Promise<BestOptionsLoad> {
+  globalThis.__voyagrBestOptionsClient ??= lazyMcpClient();
+  globalThis.__voyagrBestOptionsLimiter ??= createLimiter(CONCURRENT_CALLS);
+  return loadBestOptions(request, {
+    client: globalThis.__voyagrBestOptionsClient,
+    cache: getCacheStore(),
+    repository: getRepositories().kiwiOffers,
+    limiter: globalThis.__voyagrBestOptionsLimiter,
+  });
+}
+
+/** Whether the page may look for best options at all: real Kiwi prices only, never fixtures. */
+export function bestOptionsAvailable(effectiveSource: string): boolean {
+  return effectiveSource === 'api' && getEnv().FLIGHT_PROVIDER === 'kiwi-mcp';
+}
