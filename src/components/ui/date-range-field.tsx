@@ -169,9 +169,7 @@ export function DateRangeField({
         // inputs beside it in a row of fields.
         'flex min-w-0 flex-col',
         bare ? 'gap-0.5' : 'gap-1.5',
-        bare &&
-          rule &&
-          'border-hairline border-l pl-2.5',
+        bare && rule && 'border-hairline border-l pl-2.5',
       )}
     >
       <Label.Root

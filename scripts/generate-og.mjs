@@ -58,6 +58,9 @@ const channel = process.env.PLAYWRIGHT_CHANNEL;
 const browser = await chromium.launch(channel ? { channel } : {});
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(`<body style="margin:0">${svg}</body>`);
-writeFileSync(out, await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 1200, height: 630 } }));
+writeFileSync(
+  out,
+  await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 1200, height: 630 } }),
+);
 await browser.close();
 console.log(`wrote ${out}`);

@@ -42,7 +42,9 @@ Not pushed. `main` is untouched.
 - 2026-11-28 `npx playwright test tests/e2e/search.spec.ts -g "narrows results without searching again" --project=mobile-chrome --repeat-each=3` (production build, chrome, clean worktree of HEAD with the test fix): 3 passed at --workers=2 and 3 passed at --workers=4. Before the fix it was 3 passed at --workers=2 (did not reproduce). See E2E-TRIAGE.md.
 
 ## N7 UI pass (new surfaces)
+
 Checked in Chrome at 1440, 768 and 390 on a throwaway preview page of each state (not committed). No horizontal overflow at any width. Screenshots: `docs/autonomous-run/screenshots/before-preview-{1440,768,390}.png` and `after-preview-{1440,768,390}.png`.
+
 - Hub saving line: now a bordered sunken row; "(estimate)" in caution ink (still a word).
 - Recommendations: fixed a real bug where the background refresh never finished under React strict mode (skeletons stuck on "Updating"); a finished empty list shows a message instead of skeleton rows; prices read "from X".
 - Route offers panel: dates formatted ("4 Mar 2027, 07:15"), "direct / 1 stop" instead of "0 stops", legs as a labelled list, tabular price, 44px booking link, skeleton height matches an offer, unrefreshed note in caution ink, failure message in a bordered note. Dialog uses card radius and floating shadow; Close button had a nonexistent focus-ring token with the outline removed, now a 44px target with the global focus ring.
@@ -51,6 +53,7 @@ Checked in Chrome at 1440, 768 and 390 on a throwaway preview page of each state
 - 2026-11-28 N1/N8: reran the 29 earlier e2e failures on a clean worktree of main (39d2387, own npm ci, 4 workers): 0 failed, 28 passed, 1 not run (stays-start spec does not exist on main). None is a pre-existing main failure; branch fixes are 74c84f9 (real layout bug), a0409e1 (specs updated for the redesign) and 61bdf22 (mobile filters race). e2e-run3 had 1 failure, not 0. Worktree removed. See E2E-TRIAGE.md.
 
 ## Final verification pass (2026-11-28)
+
 - `npm run typecheck`: exit 0.
 - `npm run lint`: exit 0 after removing the ignored build folder `.next-n7` left by the UI pass (eslint was reading its generated bundles).
 - `npx vitest run --testTimeout=60000`: 271 files passed; 3193 tests passed, 3 skipped.
@@ -62,6 +65,7 @@ Checked in Chrome at 1440, 768 and 390 on a throwaway preview page of each state
 - 2026-11-28: bounded stage page: every repository call has a DB_QUERY_TIMEOUT_MS (3000) deadline (src/db/bounded.ts, DEPENDENCY_UNAVAILABLE), /explore and / render within a 4 s budget with an honest notice (none stored / did not load in time / prices last checked N h ago), local memory mode line when no database (never in production unless LOCAL_MODE=true). tsc 0, eslint 0, vitest src/discovery src/components/discovery src/components/home src/db src/app/(stage) src/lib: 64 files / 627 passed, 3 skipped. Live page against the unreachable database: 200 in about 0.9 s.
 
 ## Production and local Kiwi prices (fix/prod-kiwi-prices, 2026-11-28)
+
 - Commits: 788d4f1 (migration and schema checks), dd6fc07 (Kiwi logs, refresh budget, refresh off by default), 6c8ca6a (bounded store reads, stage deadline, honest states, local memory mode), 0feec60 (refresh budget through env.ts). Not pushed.
 - `npx vitest run --testTimeout=60000` on 0feec60: 277 files passed; 3230 tests passed, 3 skipped.
 - `npm run typecheck` and `npx eslint` on changed files: exit 0.
@@ -70,7 +74,9 @@ Checked in Chrome at 1440, 768 and 390 on a throwaway preview page of each state
 - Real Kiwi call (direct, 1 call): VIE to AYT 12 to 19 Dec returned 15 offers in 823 ms.
 
 ## Big task (started 2026-11-29): real prices, airports, multi-place search, Explore and landing redesign
+
 Status per acceptance item (ticked only after a real run):
+
 - [ ] Job 1 real prices: start check for missing tables (partly done in 788d4f1); shared Kiwi budget across web and worker (not done: budget is in process memory); 429 backoff with jitter and retry-after (not done); page never blocks more than a few seconds (partly: 4 s stage deadline, 6c8ca6a); local memory mode (done, 6c8ca6a); real searches VIE to Anywhere, VIE to AYT, VIE to MLA, KSC to Anywhere with numbers (not done).
 - [ ] Job 2 full airport catalogue from a free open dataset, generated and committed; KSC, TAT, DEB, BTS, BUD, VIE found by IATA, city, name and country (not started; current list is about 330 hard-coded places).
 - [ ] Job 3 several places in From and To, options first sorted by price, explorer below, greyed unpriced rows, keyboard, mobile and URL restore, real multi-origin run (not started).
@@ -84,10 +90,12 @@ Open problems: production Explore returns 3 trips with "Too many requests" repea
 Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiwi) and log it with the limiter name, calls used, budget left and retry-after.
 
 ### Findings (2026-11-29)
+
 - "Too many requests": our own limits, not Kiwi's. The visitor text is the default RATE_LIMITED message (src/lib/errors.ts). Two sources: the MCP daily budget (200 calls per process per day, in memory, src/providers/mcp/client.ts) and the day-price loader's per-minute limit (120 per minute per process, src/search/day-prices.ts:81). Kiwi itself has not returned HTTP 429 in any of our runs.
 - Airport catalogue: src/providers/fixtures/airports.generated.json already holds 4,008 airports from OurAirports (scripts/build-airports.mjs), and it contains KSC, TAT, DEB, BTS, BUD, VIE, MLA and AYT. KSC is missing from the search, not from the data: the From/To lists use the hard-coded destination list (src/search/destination-names.ts). Job 2 is therefore a search and wiring job, not a data download.
 
 ## Job 2, search side (2026-11-29)
+
 - Cause of "KSC not findable": `listAirports()` kept only `large_airport` rows plus fixtures, and KSC and TAT are medium. It now lists every airport in the generated catalogue (4,008). The From/To suggestions use the new pure `searchAirports` (src/search/airport-search.ts): exact IATA, short code prefix, city prefix (also local names such as Wien), city word, airport name, country, substring; accents folded with NFD.
 - New pure modules: `nearby-airports.ts` (haversine km from catalogue coordinates; KSC lists TAT about 83 km, DEB, BUD), `airport-cities.ts` (explicit table of 13 multi-airport cities, `expandCity`).
 - Tests: src/search/airport-search.test.ts (catalogue uniqueness and ranges over 4,008 airports, KSC/TAT/DEB/BTS/BUD/VIE by code, city, name, country, Wien, nearby, city groups). vitest src/search src/providers/reference src/components/search: 46 files, 603 passed. tsc 0, eslint 0.
@@ -95,11 +103,13 @@ Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiw
 - Note: the brief's "POP (Poprad)" is wrong: Poprad is TAT; POP is Puerto Plata.
 
 ### 2026-11-29 Job 1 rate limits (budgets, backoff, single-flight)
+
 - Refusals log once per window with limiter, used, left and reset (`mcp.web`, `mcp.refresh`, `day-prices`). MCP daily and day-price per-minute budgets use Redis INCR/EXPIRE when REDIS_URL is set, in-memory otherwise. 429 backoff (1 s base, 30 s cap, jitter, Retry-After, 2 retries). Identical concurrent MCP calls share one attempt.
 - New tests: window-budget 5, rate-limit 8, read-path rate-limited refresh 1. `npx vitest run src/providers src/cache src/search --testTimeout=60000`: 74 files, 1040 tests passed (before the new read-path test was counted: see commit). `npx tsc --noEmit` exit 0; `npx eslint` on src/lib, src/providers, src/cache, src/search/day-prices.ts exit 0.
 - Not verified: Redis on Railway (only a fake counter store was used); the real server's Retry-After (the SDK error exposes no headers).
 
 ### Real-run evidence (local, 2026-11-29, HTTP, no browser)
+
 - VIE to AYT 12 to 19 Dec: prices rendered in about 2.1 s (€432.34 and others).
 - VIE to Anywhere, no country: honest message in 0.6 s.
 - VIE to MLA (5 Dec to 18 Feb, 4 to 14 nights, maxBudget 6500): first request "Live prices did not load in time" at 4.7 s. The background search finished after 28 s (13 provider calls, 51 candidates). A later request rendered MLA prices (€331 per person, €661 for two), but took 120 s, because the page also waits on the price calendar, which calls Kiwi month by month and is not bounded by the page budget.
@@ -107,16 +117,20 @@ Next step: Job 1 B. Identify who answers "Too many requests" (our limiter or Kiw
 - 2026-11-29 Kiwi empty-answer schema fix: currency and passengers are nullable in the envelope; a non-empty answer with null currency is still unrecognised (detail names currency); an empty one is zero offers; server_error unchanged. 3 new tests in kiwi-mcp.test.ts. vitest src/providers/flights: 11 files, 200 tests passed. tsc 0, eslint 0.
 
 ### 2026-11-29 Explore page never waits on Kiwi (the 120 s page)
+
 Awaits on the Explore render path that could reach Kiwi or storage, before and after:
+
 - `src/app/(stage)/explore/page.tsx` (the strip): `<FlexDatesSection>` was an async server component awaiting `loadFlexForTrip` -> `loadFlexDates` -> `loadMonthDayPrices` -> one Kiwi call per month, paced and retried, no deadline. This was the 120 s. Now: stored prices only (`storedOnly`), loaded in the page's parallel extras block under `loadExploreFlex` (1.5 s deadline), rendered with `preloaded`.
 - same file, imagery (`resolveImagery`), stay links (`loadStayLinksForTrips`, which also awaited `getActiveDataSource()` outside its deadline), signed-in trips (`getCurrentUser()` was unbounded), `findHubSaving` (DB reads, no deadline): all now run side by side in one `Promise.all`, each under `withDeadlineOr` at 1.5 s. The worst case after the stage is 1.5 s, not the sum of five waits.
 - `src/discovery/load-stage.ts` awaits (db probe, user, preferences, live search, snapshot) are unchanged: already inside the 4 s stage budget.
 - The destination page (`src/app/destinations/[code]/page.tsx`) still loads the strip with provider calls; out of scope here.
-Measured (local server port 3300, no browser, VIE to MLA 5 Dec to 18 Feb, 2 travellers, 6500 budget): 1.77 s, 1.58 s, 1.53 s (HTTP 200, "trips match"). Before: 120 s. A truly cold run (nothing cached) is bounded by 4 s stage + 1.5 s extras = 5.5 s.
-Tests: `src/search/explore-flex.test.ts` (4): a calendar that never answers returns at the budget with one line; stored month makes zero provider calls and no line; empty store makes zero provider calls and exactly one line. `npx vitest run src/discovery src/search "src/app/(stage)" src/components/search`: 70 files, 820 tests passed. tsc 0, eslint 0.
+  Measured (local server port 3300, no browser, VIE to MLA 5 Dec to 18 Feb, 2 travellers, 6500 budget): 1.77 s, 1.58 s, 1.53 s (HTTP 200, "trips match"). Before: 120 s. A truly cold run (nothing cached) is bounded by 4 s stage + 1.5 s extras = 5.5 s.
+  Tests: `src/search/explore-flex.test.ts` (4): a calendar that never answers returns at the budget with one line; stored month makes zero provider calls and no line; empty store makes zero provider calls and exactly one line. `npx vitest run src/discovery src/search "src/app/(stage)" src/components/search`: 70 files, 820 tests passed. tsc 0, eslint 0.
 
 ## Job 3 B: best options ranking and list (2026-11-29)
+
 Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/02/2027, nights 4 to 14):
+
 - `flyFrom "KSC,BUD,VIE"`, `flyTo "AYT,MLA"`, range via departureDate/departureDateTo, nights_in_dst_from/to: accepted, 15 offers, 5995 ms, error null. Only the 15 cheapest overall came back: all MLA (VIE/BUD), 82 to 93 EUR, none for KSC or AYT. One call does not give one row per pair.
 - Same plus `one_for_city: true`: accepted, 2 offers (best per destination city: VIE-MLA 83, VIE-AYT 262), 1990 ms. Per destination, not per origin.
 - `flyFrom "KSC"`, `flyTo "AYT,MLA"`, `one_for_city: true`: accepted, 2 offers (KSC-MLA 260 with 1 stop each way, KSC-AYT 572 with 2 stops), 1474 ms.
@@ -125,11 +139,13 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Page wiring (`src/app/(stage)/explore/page.tsx`) NOT done: left as a TODO because that file and the form belong to another agent. Wiring needs: a loader that maps stored month prices to `PricedCandidate[]` (nights from the dates, `transferIncluded: false`), `pairs` from the From x To lists, `onSelect` to set the explorer's pair, `compareHref` to the Explore URL for that pair.
 
 ### 2026-11-29 Job 3 A: several places in From and To
+
 - New: `src/search/place-list.ts` (pure comma-list parsing, limits 5 and 10, messages), `src/search/place-search.ts` (airports, multi-airport cities via airport-cities.ts, countries, Anywhere and regions), `src/components/search/place-chips-input.tsx` (chips, combobox, Remove buttons). Changed: `schema.ts` (lists read first, field errors, `limitDestinations` option), `search-fields.tsx` (`multiPlace`), `explore-search-form.tsx` (blank To message), `load-stage.ts` (limit on for visitor input).
 - Tests: place-list 13, place-search 5, place-chips-input 10 (new); explore-search-form updated. `npx vitest run src/search src/components/search src/discovery --testTimeout=60000`: 74 files, 854 tests passed. `npx tsc --noEmit` exit 0; eslint on changed files exit 0.
 - Not wired to the results: the results list is another agent's job; the search runs every origin and destination in the lists through the existing `request.profile.origins` and `request.destinations`, but no multi-origin results view was built or run here. No browser run, no build, no e2e. Discover's panel still uses the single-line field.
 
 ### 2026-11-29 Job 3 C: best options wired into Explore
+
 - Wiring: `BestOptionsBlock` (client) is the first block of the Explore page, in the left column above the search form and the globe slot. It shows for a named-places search with more than one pair on real Kiwi prices. Choosing a row pushes `fOrigin` and `fDest` (a filter on the search already on the page, no new search); "Compare dates" opens that single pair.
 - Call shape: `src/search/best-options-loader.ts`. One `search-flight` call per origin (`flyFrom` one airport, `flyTo` the comma list, `one_for_city: true`, departure range, nights range), through the existing `KiwiReadPath` (stored first, 12 h, then live). Cap: 6 live calls per page view; the rest read from storage. 1.5 s budget, then the page goes out with storage and says how many places are still running.
 - Watch-link fix: the 10-destination limit now applies only to a submission marked `placeLimits=1` (hidden field of the explorer form). Watch links, the snapshot and hand-built links open with every destination.
@@ -138,12 +154,14 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Not done: no browser look, no e2e, no build; Discover's own form does not send the limit marker; the cold first-ever run was not measured separately.
 
 ### 2026-11-29 Job 4: Explore redesign
+
 - Spec: docs/design/explore-redesign.md (palette, ratios, tiers, kinds, type, 8px grid, focus). Tokens in src/app/globals.css: `--color-kind-flights/stays/both`, `--color-tier-cheapest/good/expensive`, `--color-chip-surface`, `--color-focus`, `--space-1..6`, `--shadow-card-hover`; `--color-stage-sea` and `--color-stage-land` richer.
 - Globe (colours, labels, legend only): price pins are rounded chips edged in their tier colour with a shape and a word; names with no price have a hollow dot; `src/components/discovery/price-legend.tsx`; tier from `src/discovery/chip-tier.ts` (same thresholds as best-options). Graticule not added (the style has no latitude geometry by design).
 - Cards: best-options rows have a route line, stops, dates, total, tagged includes (flights quoted, hotel and transfer excluded), one primary action. Filters: two collapsible groups, active filters as removable chips. Incomplete-search box groups repeated issues into one line and a count. Loading skeleton matches the left column. Cookie bar: body `padding-bottom: var(--consent-h)`. Hero grid top-aligned so the globe is in view on load. Touch targets 44px on the Anywhere/Regions chips, nearby airports and Change search.
 - Screenshots (docs/autonomous-run/screenshots): explore-before-{1440,1024,768,390}.png and explore-after-{1440,1024,768,390}.png. Note: use http://localhost:3300, not 127.0.0.1 (the CSP upgrade-insecure-requests stops the scripts, so nothing hydrates and no globe appears).
 
 ### 2026-11-29 Job 5: landing page
+
 - Before/after screenshots: docs/autonomous-run/screenshots/landing-{before,after}-{1440,1024,768,390}.png (plus -full variants). Overflow 0 at all four widths.
 - Defects: A pin label follows its flights source (src/discovery/pin-provenance.ts, 5 tests); B 44px targets (header, footer, stepper, date buttons, Regions, text fields, globe projection toggle; name-only globe labels get a 44px hit area through a pseudo-element); C globe zoom buttons sit mid-height inside the globe box on a phone, 44px.
 - New hero: headline, one-sentence promise, From/To chips, dates, travellers, Search, three presets, price legend. Sections: Popular right now (stored real prices only, empty state in words), nearby-airport strip (hub maths, estimates, self-transfer warning), Watch this trip, How Voyagr works, how we label every price, All destinations by region, FAQ, footer. Cookie bar is a compact bottom-left card.
@@ -152,12 +170,14 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Known: at 390x844 the Search button is just below the fold, and on a first visit the cookie card covers the lower part of the form.
 
 ### 2026-11-29 Job 5b: landing polish
+
 - Search button bottom edge at 390x844: 670 px (was 799), above the cookie card (top 699). 1440x800: the cookie card is bottom-right (x 1088 to 1424), covers none of the form, button (587-643) or quick starts (711-755). Overflow 0 at both.
 - Keyboard pass (Chrome, Tab): every stop had a visible ring except the search's own inputs; fixed. Contrast (sampled behind the text, median): h1 19:1, accent 11:1, promise 7:1, Search label 5.0:1 (min 4.96), presets 19:1, cookie text 19:1, legend words 19:1, field labels 4.9:1.
 - og:image added (public/og/landing.png via scripts/generate-og.mjs). Screenshots: landing-after2-{1440,390}.png.
 - tsc 0, eslint 0, vitest src/components src/app: 83 files, 717 passed.
 
 ### Status at the end of this run (2026-11-29)
+
 - Done and committed on feat/real-prices-airports-explore: Job 1 B and C (shared window budget, 429 backoff, single-flight, stored value with age), Job 2 search side (full catalogue, accent-free search, nearby airports, city groups), Job 3 A (place chips, URL lists, limits, blank-To message), Job 3 B and C (best-options ranking, list, wiring, one call per origin with one_for_city, watch-link limit fix), Job 4 (tokens, globe colours, cards, filters, form, states), Job 5 (landing page, pin provenance, 44 px targets, fold and cookie fixes, og:image).
 - Verified: typecheck exit 0, lint exit 0, unit tests 296 files, 3352 passed, 3 skipped. Production build with FLIGHT_PROVIDER=kiwi-mcp exit 0.
 - Not verified: the full end-to-end suite on the final head. The run was stopped by the system for low memory (not by a test failure). Re-run with `npx playwright test --workers=4` once memory is free.
@@ -165,31 +185,35 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Real Kiwi evidence: VIE to AYT rendered prices (2.1 s); MLA with maxBudget rendered after the background search finished (1.5 s warm); best-options curl: 9 priced rows, 4.6 to 6.4 s cold.
 
 ### Cookie card below 1280 px (N10 item 5), first visit, http://localhost:3300/
+
 Card is in the flow after the footer below xl. Rectangles [left, top, right, bottom], page coordinates, measured with getBoundingClientRect.
+
 - 1024x768: card [12,3874,460,4005]; Search trips [48,587,784,643]; presets end at y 755. Intersections: none. Before: card [16,598,352,752] covered two presets and Search.
 - 768x1024: card [12,4003,460,4134]; Search trips [48,577,720,633]; presets end at y 745. Intersections: none. Before: card [16,854,352,1008] covered date fields.
 - 390x844: card [12,4832,378,4946]; Search trips [20,622,370,670]; presets end at y 886. Intersections: none. Before: card [12,699,348,832] covered two presets.
-Screenshots: landing-cookie-after-1024.png, -768.png, -390.png (first screen; card is below the fold by design).
+  Screenshots: landing-cookie-after-1024.png, -768.png, -390.png (first screen; card is below the fold by design).
 
 ### E2E triage (2026-11-29), 49 failures in e2e-final-clean.log
+
 Run: production build of this head, suite environment, 2 workers, the eight affected spec files: 219 passed, 1 failed (mobile-chrome only). The log's 49 are 24 tests on two projects plus one mobile-only. Classes by distinct cause: 5 real bugs (11 test runs), outdated tests (about 30 runs), 2 flaky, 1 unresolved.
 
-| Test (spec) | Class | Fix | Commit |
-| --- | --- | --- | --- |
-| accounts: saved preference becomes a default; typed beats saved | real + outdated | saved home airport no longer replaced by the zone guess; chips read, not combobox text; zone fixed | ad6cfca, f21cd98 |
-| search: opens on the world; answers where can I go; reorders on ranking; cannot yet compare; draws a globe; selects a country; nothing priced in Eritrea; destination reachable from the map | outdated (rail, rank links, country picker are Explore's) | goto('/explore'); price asserted in the card | f21cd98 |
-| search: offers the lenses; picking a lens; keyboard | outdated (lenses are quick starts) | quick starts; form filled, Search runs it | f21cd98 |
-| search: submits the form; restores from URL; rejected form; flexibility presets; stays; watches; shared-globe 65 | outdated (no toggle; chips) | openSearch, chooseAPlace, chosenPlaces; two rejection paths | f21cd98 |
-| search: submits the form (typing VIE) | real | exact airport code is the first suggestion | af017e5 |
-| search: selects a country (To follows) | real | To starts at the country's airports | 61e5723 |
-| pages: Globe and Map switch; explore: zoom on a phone | real | buttons drawn in the hero / beside the planet | fd6823d |
-| fresh Explore showed an error and took focus (found while reproducing) | real | validity read without events | 8700986 |
-| shared-globe 106 back to the front page | outdated (page reopens with origins) | pathname asserted | f21cd98 |
-| search: puts every price on the globe (count 28 vs 33) | flaky | count priced pins only, toHaveCount | f21cd98 |
-| explore: keeps the ranking and the country in the URL | flaky (passes alone and in the full run) | none; no failure reproduced | none |
-| search: narrows to a destination (mobile-chrome) | unresolved | globe label layout hides every chip at 412px; off limits | none |
+| Test (spec)                                                                                                                                                                                  | Class                                                     | Fix                                                                                                | Commit           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- |
+| accounts: saved preference becomes a default; typed beats saved                                                                                                                              | real + outdated                                           | saved home airport no longer replaced by the zone guess; chips read, not combobox text; zone fixed | ad6cfca, f21cd98 |
+| search: opens on the world; answers where can I go; reorders on ranking; cannot yet compare; draws a globe; selects a country; nothing priced in Eritrea; destination reachable from the map | outdated (rail, rank links, country picker are Explore's) | goto('/explore'); price asserted in the card                                                       | f21cd98          |
+| search: offers the lenses; picking a lens; keyboard                                                                                                                                          | outdated (lenses are quick starts)                        | quick starts; form filled, Search runs it                                                          | f21cd98          |
+| search: submits the form; restores from URL; rejected form; flexibility presets; stays; watches; shared-globe 65                                                                             | outdated (no toggle; chips)                               | openSearch, chooseAPlace, chosenPlaces; two rejection paths                                        | f21cd98          |
+| search: submits the form (typing VIE)                                                                                                                                                        | real                                                      | exact airport code is the first suggestion                                                         | af017e5          |
+| search: selects a country (To follows)                                                                                                                                                       | real                                                      | To starts at the country's airports                                                                | 61e5723          |
+| pages: Globe and Map switch; explore: zoom on a phone                                                                                                                                        | real                                                      | buttons drawn in the hero / beside the planet                                                      | fd6823d          |
+| fresh Explore showed an error and took focus (found while reproducing)                                                                                                                       | real                                                      | validity read without events                                                                       | 8700986          |
+| shared-globe 106 back to the front page                                                                                                                                                      | outdated (page reopens with origins)                      | pathname asserted                                                                                  | f21cd98          |
+| search: puts every price on the globe (count 28 vs 33)                                                                                                                                       | flaky                                                     | count priced pins only, toHaveCount                                                                | f21cd98          |
+| explore: keeps the ranking and the country in the URL                                                                                                                                        | flaky (passes alone and in the full run)                  | none; no failure reproduced                                                                        | none             |
+| search: narrows to a destination (mobile-chrome)                                                                                                                                             | unresolved                                                | globe label layout hides every chip at 412px; off limits                                           | none             |
 
 ## Reviewer fixes (2026-11-29)
+
 - Unknown airport code (blocks launch): `parseSearchForm` takes `isAirport`; the explorer passes `isKnownAirport` (catalogue). An unknown code is a field error on its own field ("QQQ is not an airport we know. Pick one from the list."), the other codes stay in the address, and `loadBestOptions` also drops unknown codes before any Kiwi call. Commit be04e40.
 - Place chips: no empty role=alert (rendered only with text, aria-live removed); Enter on partly typed text picks the highlighted suggestion, else keeps the text and says "Pick a place from the list." Commit d371698.
 - Unused eslint-disable in return-to.ts removed (ec0a251).
@@ -198,5 +222,6 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 - Checks: tsc 0, eslint 0, vitest (components, search, lib, discovery, auth) 1563 passed.
 
 ### Phone globe chip (review item 6, 2026-11-29)
+
 - Below 640 px a priced chip shows its price only; name, tier and source words appear on focus/tap (CSS, `.voyagr-chip-extra`). Decision in DECISIONS.md. Added a unit test that a priced chip beats an on-screen name at 412 and 1000 px.
 - Targeted run, mobile-chrome, "narrows to a destination", --repeat-each=3 --workers=1: 3 passed, 0 failed. tsc 0, eslint 0, vitest src/components src/discovery: 102 files, 884 passed.

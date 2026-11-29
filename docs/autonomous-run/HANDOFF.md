@@ -70,8 +70,8 @@ Read this first. Branch `fix/prod-kiwi-prices` (from `510b0a7`, which is already
    - `SELECT current_database(), current_schema();`
    - `SELECT name FROM schema_migrations;`
    - `SELECT to_regclass('public.kiwi_offers');`
-   Do the same for the **worker** and for the migration job. If the three answers differ, the services
-   point at different databases: point them at the same one.
+     Do the same for the **worker** and for the migration job. If the three answers differ, the services
+     point at different databases: point them at the same one.
 2. If `to_regclass` is null on the database the app uses, the schema has to be applied there. That
    writes to production, so ask first; then run `npm run db:migrate` with that database's `DATABASE_URL`.
 3. Variables to set on web and worker (names and suggested values, no secrets):

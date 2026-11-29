@@ -116,7 +116,9 @@ function reasonFor(c: PricedCandidate, sort: BestOptionsSort): string {
     case 'value':
       return `lowest price per night${tail}`;
     case 'stops':
-      return c.stops === 0 ? `non-stop, then cheapest${tail}` : `fewest stops (${c.stops}), then cheapest${tail}`;
+      return c.stops === 0
+        ? `non-stop, then cheapest${tail}`
+        : `fewest stops (${c.stops}), then cheapest${tail}`;
     case 'shortest':
       return `shortest trip (${c.nights} night${c.nights === 1 ? '' : 's'}), then cheapest${tail}`;
     default:

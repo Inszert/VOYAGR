@@ -8,14 +8,14 @@ values; "chip worst" is `#212329`, what a 90% dark chip becomes over the lightes
 
 ### Background layers
 
-| Token                         | Value     | Use                           |
-| ----------------------------- | --------- | ----------------------------- |
-| `--color-bg` (`surface`)      | `#05070e` | Page                          |
-| `--color-bg-alt`              | `#080b13` | Band between sections         |
-| `--color-panel` (`raised`)    | `#0c101b` | Card                          |
-| `--color-field`               | `#0a0e18` | Inside an input               |
-| `--color-panel-2` (`sunken`)  | `#10151f` | Region inside a card, a chip  |
-| `--color-chip-surface` (new)  | `rgba(8,11,20,.9)` | Globe price chip body |
+| Token                        | Value              | Use                          |
+| ---------------------------- | ------------------ | ---------------------------- |
+| `--color-bg` (`surface`)     | `#05070e`          | Page                         |
+| `--color-bg-alt`             | `#080b13`          | Band between sections        |
+| `--color-panel` (`raised`)   | `#0c101b`          | Card                         |
+| `--color-field`              | `#0a0e18`          | Inside an input              |
+| `--color-panel-2` (`sunken`) | `#10151f`          | Region inside a card, a chip |
+| `--color-chip-surface` (new) | `rgba(8,11,20,.9)` | Globe price chip body        |
 
 ### Text levels (on bg / panel / panel-2)
 
@@ -34,19 +34,19 @@ Copper `#a0633a` as a boundary on bg: 4.16 (needs 3).
 
 ### Trip kinds (categorical, always beside a shape and a word)
 
-| Token              | Value     | Shape   | Word            | bg / panel-2 / chip worst |
-| ------------------ | --------- | ------- | --------------- | ------------------------- |
-| `--color-kind-flights` | `#8fc1ff` | square | Flights        | 10.77 / 9.78 / 8.41 |
-| `--color-kind-stays`   | `#c9aaf2` | house    | Hotels         | 10.08 / 9.15 / 7.86 |
-| `--color-kind-both`    | `#d9a877` | diamond  | Flights + Hotels | 9.41 / 8.54 / 7.34 |
+| Token                  | Value     | Shape   | Word             | bg / panel-2 / chip worst |
+| ---------------------- | --------- | ------- | ---------------- | ------------------------- |
+| `--color-kind-flights` | `#8fc1ff` | square  | Flights          | 10.77 / 9.78 / 8.41       |
+| `--color-kind-stays`   | `#c9aaf2` | house   | Hotels           | 10.08 / 9.15 / 7.86       |
+| `--color-kind-both`    | `#d9a877` | diamond | Flights + Hotels | 9.41 / 8.54 / 7.34        |
 
 ### Price tiers (sequential: lowest to highest price, shape and word on every use)
 
-| Token                  | Value     | Shape    | Word       | bg / panel-2 / chip worst |
-| ---------------------- | --------- | -------- | ---------- | ------------------------- |
-| `--color-tier-cheapest`  | `#7fe3b3` | down triangle | Cheapest   | 12.98 / 11.78 / 10.13 |
-| `--color-tier-good`      | `#8fc1ff` | circle        | Good value | 10.77 / 9.78 / 8.41   |
-| `--color-tier-expensive` | `#f2b684` | up triangle   | Expensive  | 11.31 / 10.27 / 8.82  |
+| Token                    | Value     | Shape         | Word       | bg / panel-2 / chip worst |
+| ------------------------ | --------- | ------------- | ---------- | ------------------------- |
+| `--color-tier-cheapest`  | `#7fe3b3` | down triangle | Cheapest   | 12.98 / 11.78 / 10.13     |
+| `--color-tier-good`      | `#8fc1ff` | circle        | Good value | 10.77 / 9.78 / 8.41       |
+| `--color-tier-expensive` | `#f2b684` | up triangle   | Expensive  | 11.31 / 10.27 / 8.82      |
 
 The tiers are neither status colours (`positive`, `caution`, `critical`) nor trip kinds: a price tier is
 never a quality or risk claim. The tier is computed by `src/core/best-options.ts`; the globe chips use the

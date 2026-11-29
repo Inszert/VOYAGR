@@ -155,6 +155,7 @@ The first `npm run test:e2e` run on this branch (8 workers) failed 29 tests. Re-
 None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent exactly, and knows the emergency numbers" was checked on a main build (webpack build, because the junctioned `node_modules` breaks Turbopack's root): 6 of 6 passed.
 
 ## 2026-11-29 Job 2 search side
+
 - All airports in suggestions (not large-only): medium airports like KSC and TAT are the ones people fly from. Cost: bigger page prop; if too heavy, trim `detail` or load lazily later.
 - One pure ranker (`searchAirports`) replaces the component's own matcher, so tests cover what the field does.
 - Local names (Wien, Munchen, Roma, Kassa) via a short explicit alias table by IATA, because NFD folding cannot turn Wien into Vienna.
@@ -162,6 +163,7 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Nearby airports: nearest by great circle, straight-line km, never described as a drive or a price.
 
 ## 2026-11-29 Job 1 rate limits (budgets, backoff, single-flight)
+
 - Budgets live in `src/lib/window-budget.ts` (`WindowBudget`): fixed window, atomic INCR, EXPIRE set when the key is created (window remainder + 60 s). Redis through the existing `connectIoRedis` client (`src/cache/budget-store.ts`, one memoised connection, opened on first spend); no new client or dependency. Without `REDIS_URL`, or when Redis errors, the old per-process counter is used (one warn per window) so a Redis outage never refuses a call.
 - Key names, by limiter and window, never by secret: `voyagr:budget:mcp.web:<YYYY-MM-DD UTC>`, `voyagr:budget:mcp.refresh:<YYYY-MM-DD UTC>`, `voyagr:budget:day-prices:60000ms-<minute index>`. Windows: UTC day for MCP, 60 s for day-prices. Limits unchanged (200, 60, 120).
 - A refused call still INCRs in Redis (used is reported capped at the limit); not decremented, keeping the operation to one round trip.
@@ -173,12 +175,14 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - `DISCOVERY_REFRESH_ENABLED` is already `booleanish.default(false)`; not edited.
 
 ## 2026-11-29 Explore page budgets and the month calendar
+
 - Budgets: stage 4 s (unchanged); every extra (imagery, stay links, signed-in trips, hub saving, month strip) 1.5 s each, run in parallel, so the page is at most 5.5 s when cold and about 1.5 s warm. Parallel rather than sequential so the extras cost the page their maximum, not their sum.
 - The page never starts a Kiwi call for the month strip: `DayPriceDeps.storedOnly` reads the cache and throws inside the read-through loader instead of calling the provider. A stale entry is served as it is.
 - Gap, not invented: there is no queue job that refreshes day-prices (the `cache.refresh` job covers discovery snapshots only). A month missing from storage is therefore filled only when somebody opens the calendar API (`/api/price-calendar`) or the destination page. The page says "Some month prices are not available yet. Try again in a moment." (one line, `role=status`) rather than "being checked", because nothing is checking in the background. A `calendar.refresh` job is the follow-up if the strip should fill itself.
 - A deadline or a failed read of the strip shows the same single line; the strip itself is hidden when no day is priced (existing behaviour).
 
 ## 2026-11-29 Best options: multi-place search shape and ranking rules
+
 - Search shape: one call per origin, `flyFrom` a single origin, `flyTo` the comma list, `one_for_city: true`, date range plus nights range. Measured 1.5 to 2 s and one offer per destination city. Comma lists in `flyFrom` work (6 s, 15 offers) but return only the cheapest 15 overall and mix airports between the outbound and the return, so they cannot give one row per pair. Cost: N calls for N origins, which stays under the existing per-provider limiter and call ceiling.
 - A pair is its cheapest whole trip: total, then per person, then stops, then departure date, return date, provider id. Per person is the total divided by travellers, rounded half up to a whole minor unit. One currency per pair (alphabetically first, deterministic).
 - Sort modes: price; value (total per night, compared by cross-multiplication, no division); fewest stops; shortest trip. Every mode ends in the same tie-break chain, so the output is the same for any input order.
@@ -188,6 +192,7 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Age text is the existing `checkedAgoLabel`, which says "checked less than 1 h ago" under an hour; it does not give minutes.
 
 ## Job 3 A: several places in From and To (2026-11-29)
+
 - Limits: 5 origins, 10 destinations, in `src/search/place-list.ts`. Origins are always held to 5 in `parseSearchForm`. Destinations are held to 10 only when the caller passes `{ limitDestinations: true }` (`load-stage.ts` does, for what a visitor typed). The discovery snapshot and saved watches hand over whole catalogues (an expanded "anywhere") and must not break. Consequence: an old watch link with more than 10 destinations opens /explore with the limit message on To.
 - URL shape: `origins=KSC,BUD,VIE`, `destinations=AYT,MLA,SPU`, no spaces. Old values (`VIE`, `VIE, BTS`, `vie bts`) parse the same. A repeated code is kept once. A word that is not an airport is a field error naming the word, never dropped.
 - A city (London) or a country (Hungary) is picked as one suggestion and becomes one chip per airport, so each can be removed alone and the URL stays plain codes. If only some fit under the limit, those are added and the message says "Added 3 of 12 airports." Country picks list priceable airports first, at most 12.
@@ -200,6 +205,7 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Remove buttons are 44 px square (`size-11`) inside a 32 px chip, overlapping its vertical padding by 6 px each side.
 
 ## Job 3 C: best options on Explore (2026-11-29)
+
 - The best-options call is not the adapter's `searchFlights`: kiwi-mcp.ts cannot send `one_for_city` or a date range and is not ours to edit now. A small provider inside `best-options-loader.ts` sends the call and reuses the adapter's exported parser; the read path is unchanged. Storage key: origin, the window dates, and `AYT,MLA,SPU@4-14` (sorted codes and nights) in the destination column (TEXT).
 - Cap and budget: 6 live calls per page view, counted before the call; a refused lookup falls back to storage or `no_data`, so the pair stays in the list as unpriced. After 1.5 s the page uses storage only for places still answering; their call keeps running and lands in storage.
 - A pair is read from the offer's own first and last airports, and only pairs that were asked for are kept.
@@ -208,12 +214,14 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - The block shows only for more than one pair; a single pair is the existing results.
 
 ## Job 4: Explore redesign (2026-11-29)
+
 - Tests changed: none weakened. `best-options-list.test.tsx` kept all 6 assertions (the "what the price includes" block is a role=group of spans, not a list, so listitem counts stay true) and gained 2 (includes in words, one link per priced card). New `chip-tier.test.ts` (2). Suites: src/components, src/discovery, src/app/(stage): 96 files, 852 passed.
 - The globe's tier is computed in `src/discovery/chip-tier.ts` with the same integer rule as `tiersFor` in core (not exported, core not editable here). Tier labels use the same words.
 - Focus ring colour moved from brand-500 (4.16:1) to `--color-focus` (11.8:1), site-wide.
 - Co-author trailer on these commits is Claude Sonnet 5.5 (the session's attribution), not Haiku 5.5 as the brief asked.
 
 ## Job 5 landing (2026-11-29)
+
 - consent-banner.test.tsx: the cookie text assertion changed to the new, shorter wording. Reason: the bar became a compact bottom-left card (Details, Decline, Accept in one row); the claim it makes is unchanged. The equal-weight and link assertions are untouched.
 - Landing removes HeroRail, the four promises, DestinationMoment, NextTripPanel and the "See prices for ..." wall from `/`. Their content moved to Popular right now, How Voyagr works and All destinations. The components stay in the repo.
 - Footer has no Contact link: the repo holds no contact address and one was not invented. About points to #how-it-works.
@@ -221,6 +229,7 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Stepper arrows are now minus and plus side by side, 44px each, instead of two stacked 16px chevrons.
 
 ## 2026-11-29 Landing polish (Job 5 follow-up)
+
 - Phone fold: shorter promise on a phone (`PROMISE_SHORT`, the full sentence from `sm`), headline 30px, no top padding in the hero column, and Leaving/Back side by side in a bare date range (shared `DateRangeField`, so Explore's phone form is a row shorter too). Search button bottom edge at 390x844: 799 px before, 670 px after.
 - Cookie card: bottom-right from `xl` (1280), over the globe, because the form, button and quick starts are on the left; on a phone it is about 130 px tall (13px text) and the Search button ends 29 px above it. Equal-weight Decline and Accept unchanged. (Superseded, see below.)
 - Focus: the search's borderless inputs (From/To chips input, travellers, dates) had no ring. Restored with an unlayered `.voyagr-search input:focus-visible` rule in globals.css (unlayered, so it beats `focus:outline-none`).
@@ -228,12 +237,15 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Tests: none changed; all existing assertions still hold.
 
 ## Cookie card below 1280 px: in the flow, after the footer
+
 - Chose the smallest change that is true at scroll 0: below `xl` the card is no longer `fixed`; it sits in the document flow after the footer (`xl:fixed xl:right-4 xl:bottom-4` unchanged above 1280). Reserving bottom space in the hero cannot work, because the hero is taller than the screen on a phone and a fixed card covers whatever is at the bottom of the first screen. A bottom sheet has the same problem.
 - Cost: on a first visit below 1280 the card is below the fold, not on the first screen. Nothing runs before Accept (Travelpayouts loads only after it), so an unseen card never switches tracking on. The footer's "Cookie settings" still reopens it.
 - Decline and Accept unchanged (equal weight, 44 px, normal tab order, no focus trap). `--consent-h` is now published only while the card is fixed, so no empty band is left under an in-flow card.
 
 ## E2E triage of the 49 failures in e2e-final-clean.log (2026-11-29)
+
 Reproduced against a production build of this head (NEXT_DIST_DIR=.next-e2e, the suite's own mock environment, port 3200), 2 workers. For the eight affected spec files, 219 of 220 pass; the one left is below.
+
 - **The front page is not the explorer.** Job 5 made `/` a hero with a chips search and three quick starts. The rank links, the rail ("N destinations, ranked by ..."), the country picker and "Nothing priced in X yet" are the explorer's. Specs that opened `/` for those now open `/explore`. Each assertion is kept; only where it is made changed. The h1 "See where you can go" stays asserted on `/`.
 - **No "Show every search option" toggle.** The old compact search folded its fields; the landing search shows them at every width and folds only "More options". `openSearch` no longer presses a toggle: it waits for the entrance motion and for From to be visible. `closeSearch` is gone (nothing to close); the phone check it served is covered by the globe buttons being reachable.
 - **Lenses became quick starts.** The "Kind of trip" links no longer exist (CompactSearch is unused). The three quick starts (`Quick starts` nav) are the equivalent: the lens tests now click a quick start, check the form was filled (travel style, Optimise for) and, for "Cheapest week", press Search and check the explorer's address keeps `optimisationMode=cheapest`. A quick start fills the form and searches nothing until Search is pressed (landing-presets.ts says so), so the test no longer expects "N trips match" straight after the click.
@@ -248,11 +260,13 @@ Reproduced against a production build of this head (NEXT_DIST_DIR=.next-e2e, the
 - Co-author trailer on these commits is Claude Haiku 5.5 as the brief asked.
 
 ## Reviewer fixes (2026-11-29)
+
 - Unknown codes are checked in `parseSearchForm` (injected `isAirport`, so the schema still owns no catalogue) and again in `loadBestOptions` as a guard: a code the catalogue lacks never costs a live call.
 - **Globe chips at 412 px, not fixed.** The label layer already ranks priced pins above names. The hiding is geometry: a priced chip is 262 to 266 px wide, the label region on a 412 px screen is 356 px, so a pin whose dot lies between about x=127 and x=285 fits on neither side and is hidden (measured: SPU, AYT, CHQ all `voyagr-chip-collided`, while the 57 px name Delhi shows). The test passed 1 run in 3 as the planet spins. Fixing it means a shorter chip on narrow screens (chip content, Job 4) or drawing a chip away from its own pin, which misplaces the price. Both are outside "label priority", so no code was changed. Decision for the owner: shorten the chip on phones (name and price only)?
 - **OWNER QUESTION, per person or total?** Our two real Kiwi calls for VIE to LIS, 15/12 to 20/12, gave cheapest 171 EUR for one adult and 367 EUR for two adults. 367 is more than twice 171, so the figure fits a total for all passengers, not a price per person. Please confirm one quote on Kiwi's own site (same route, dates, one then two adults) before we label any price "per person".
 
 ## Phone globe chip: price only below 640 px (2026-11-29, owner decision)
+
 - Chips 262 to 266 px wide cannot fit in the 356 px label area of a 412 px phone, so a pin whose dot is mid-screen fits on neither side and the layout hid it. Below 640 px a priced chip shows only its price (for example "€430"); the destination name (and the tier and source words) show while the chip is focused, which a tap does. At 640 px and wider nothing changes.
 - Done in CSS only (`.voyagr-chip-extra` inside `.voyagr-chip[data-priced]`, a max-width 639.98px media query), so there is no SSR hazard and the camera, data and render loop are untouched. The hidden text is visually hidden, not removed, so the link's accessible name keeps the full name and price. The chip stays a link with the existing 44 px hit area (`::after`).
 - Priced chips are never hidden in favour of names: `labelPriority` ranks priced before unpriced at every width, and a unit test now pins that a name that would take a priced chip's room yields.
