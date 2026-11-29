@@ -194,7 +194,17 @@ export function createSeedHomeFlightsHandler(
   deps: SeedHomeDeps,
 ): JobHandler<typeof SEED_HOME_FLIGHTS_JOB> {
   return async (_job: Job<typeof SEED_HOME_FLIGHTS_JOB>) => {
-    await runSeedHomeFlights(deps);
+    const outcome = await runSeedHomeFlights(deps);
+    log.info(
+      {
+        calls: outcome.calls,
+        stored: outcome.stored,
+        skipped: outcome.skipped,
+        failedBatches: outcome.failedBatches,
+        stopped: outcome.stopped,
+      },
+      'home flight seed finished',
+    );
   };
 }
 
