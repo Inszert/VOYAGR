@@ -113,7 +113,7 @@ const envSchema = z.object({
    * The most Kiwi MCP calls (attempts included) one process makes per UTC day, so a bug cannot
    * hammer a server that has no published rate limit. Conservative on purpose.
    */
-  KIWI_MCP_DAILY_BUDGET: z.coerce.number().int().min(1).max(100000).default(200),
+  KIWI_MCP_DAILY_BUDGET: z.coerce.number().int().min(1).max(100000000).default(200),
   /**
    * The calls the worker's background refresh may spend per UTC day, separately from the web's
    * budget. 0 stops the refresh spending any; the web's lookups are unaffected.
@@ -125,7 +125,7 @@ const envSchema = z.object({
   FLIGHT_REFRESH_ENABLED: booleanish.optional(),
   /** How often that job runs, in hours. */
   FLIGHT_REFRESH_EVERY_HOURS: z.coerce.number().int().min(1).max(168).default(6),
-  KIWI_REFRESH_DAILY_BUDGET: z.coerce.number().int().min(0).max(100000).default(60),
+  KIWI_REFRESH_DAILY_BUDGET: z.coerce.number().int().min(0).max(100000000).default(60),
   /**
    * Offer the runtime API/MOCK switch.
    *
