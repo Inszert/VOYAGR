@@ -15,6 +15,8 @@ import '@/components/search/explore.css';
 import { tintFor } from '@/lib/tint';
 import { daysBetween } from '@/core/dates';
 import { loadDestinationDetail } from '@/discovery/destination-detail';
+import { loadStoredFlightPrice } from '@/discovery/stored-flight-price';
+import { FlightsFrom } from '@/components/destination/flights-from';
 import { DestinationDetailView } from '@/components/discovery/destination-detail-view';
 import { resolveDestinationGeo } from '@/search/destination-names';
 import { resolveImagery } from '@/providers/imagery';
@@ -237,7 +239,27 @@ export default async function DestinationPage({ params, searchParams }: PageProp
       : null;
   // The price of the dates the visitor arrived with: read off the strip, never computed here.
   const ownDates = flexData?.options.find((option) => option.offset === 0) ?? null;
-  const flightsFrom = ownDates?.price ? formatWhole(ownDates.price) : null;
+  // Not on the strip: the price the card was made from, stored under the same key. No provider call.
+  const stored =
+    !ownDates?.price && flex
+      ? await loadStoredFlightPrice(
+          {
+            origin: flex.origin,
+            destination,
+            departureDate: flex.departureDate,
+            returnDate: flex.returnDate,
+            passengers: safePassengers,
+            currency: safeCurrency,
+          },
+          { offers: getRepositories().kiwiOffers },
+        )
+      : null;
+  const flightsFrom = ownDates?.price
+    ? formatWhole(ownDates.price)
+    : stored
+      ? formatWhole(stored.price)
+      : null;
+  const flightsAgeMs = ownDates?.price ? (flexData?.ageMs ?? null) : (stored?.ageMs ?? null);
   const exclusions = describeExclusions(
     costCoverage([{ category: 'hotel' }, { category: 'transfer' }]).excluded,
   );
@@ -377,28 +399,13 @@ export default async function DestinationPage({ params, searchParams }: PageProp
 
               <TravellerStepper value={safePassengers} />
 
-              {flightsFrom ? (
-                <div className="flex flex-col gap-1">
-                  <p className="text-ink-muted text-sm">
-                    Flights for {safePassengers} {safePassengers === 1 ? 'traveller' : 'travellers'}
-                    , from
-                  </p>
-                  <p
-                    key={flightsFrom}
-                    className="voyagr-price-in text-ink text-3xl font-semibold tracking-tight tabular-nums"
-                  >
-                    {flightsFrom}
-                  </p>
-                  {exclusions ? (
-                    <p className="text-caution-ink text-sm font-medium">{exclusions}</p>
-                  ) : null}
-                  <UpdatedAgo ageMs={flexData?.ageMs ?? null} />
-                </div>
-              ) : flex ? null : (
-                <p className="text-ink-muted text-sm">
-                  Open this page from a search and it shows what the trip costs for your dates.
-                </p>
-              )}
+              <FlightsFrom
+                from={flightsFrom}
+                travellers={safePassengers}
+                ageMs={flightsAgeMs}
+                exclusions={exclusions}
+                tripKnown={flex !== null}
+              />
 
               <Button
                 asChild

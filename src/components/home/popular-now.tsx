@@ -130,6 +130,13 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
 
                     <div className="mt-auto flex flex-col gap-1 pt-1">
                       <a
+                        href={card.aboutHref}
+                        className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                      >
+                        About {card.name}
+                        <Icon name="arrow-right" size={1} className="size-4" />
+                      </a>
+                      <a
                         href={compareHref(card.code)}
                         className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
                       >
