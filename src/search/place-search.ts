@@ -154,5 +154,14 @@ export function searchPlaces(
     });
   }
 
+  // A whole airport code is the most specific thing that can be typed, so it comes first: Enter
+  // on "VIE" is Vienna, not the country whose name happens to start with those letters.
+  const code = needle.toUpperCase();
+  const exact = options.findIndex((o) => o.kind === 'airport' && o.codes[0] === code);
+  if (/^[A-Z]{3}$/.test(code) && exact > 0) {
+    const [match] = options.splice(exact, 1);
+    if (match) options.unshift(match);
+  }
+
   return options.slice(0, limit);
 }
