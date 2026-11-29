@@ -74,84 +74,80 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
           </div>
         ) : (
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cards.map(
-              ({ card, perPerson, group, stops, excludedNote, tier, tierLabel }) => (
-                <li
-                  key={card.code}
-                  className="border-border bg-panel flex flex-col overflow-hidden rounded-(--radius-card) border"
-                >
-                  <div className="bg-surface-sunken relative aspect-[3/2] overflow-hidden">
-                    <HomePicture
-                      card={card}
-                      sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, 92vw"
-                    />
+            {cards.map(({ card, perPerson, group, stops, excludedNote, tier, tierLabel }) => (
+              <li
+                key={card.code}
+                className="border-border bg-panel flex flex-col overflow-hidden rounded-(--radius-card) border"
+              >
+                <div className="bg-surface-sunken relative aspect-[3/2] overflow-hidden">
+                  <HomePicture
+                    card={card}
+                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, 92vw"
+                  />
+                </div>
+
+                <div className="flex flex-1 flex-col gap-3 p-4">
+                  <div>
+                    <h3 className="font-display text-ink text-xl leading-tight">
+                      From {originName} to {card.name}
+                    </h3>
+                    <p className="text-ink-muted text-sm">{card.country}</p>
                   </div>
 
-                  <div className="flex flex-1 flex-col gap-3 p-4">
-                    <div>
-                      <h3 className="font-display text-ink text-xl leading-tight">
-                        From {originName} to {card.name}
-                      </h3>
-                      <p className="text-ink-muted text-sm">{card.country}</p>
-                    </div>
-
-                    <p className="text-ink flex flex-wrap items-baseline gap-x-2 tabular-nums">
-                      <span className="text-ink-muted text-[13px]">from</span>
-                      <span className="text-2xl leading-none font-semibold">{perPerson}</span>
-                      <span className="text-ink-muted text-[13px]">per person</span>
+                  <p className="text-ink flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                    <span className="text-ink-muted text-[13px]">from</span>
+                    <span className="text-2xl leading-none font-semibold">{perPerson}</span>
+                    <span className="text-ink-muted text-[13px]">per person</span>
+                  </p>
+                  {group ? (
+                    <p className="text-ink-muted -mt-2 text-sm tabular-nums">
+                      {group} for the group
                     </p>
-                    {group ? (
-                      <p className="text-ink-muted -mt-2 text-sm tabular-nums">
-                        {group} for the group
-                      </p>
+                  ) : null}
+
+                  <ul className="text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <li>{tripLength}</li>
+                    <li>{stops}</li>
+                    {tier && tierLabel ? (
+                      <li className="text-ink inline-flex items-center gap-1.5 font-medium">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2.5"
+                          style={{
+                            background: TIER_COLOR[tier] ?? 'currentColor',
+                            clipPath: TIER_SHAPE[tier] ?? 'none',
+                          }}
+                        />
+                        {tierLabel}
+                      </li>
                     ) : null}
+                  </ul>
 
-                    <ul className="text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <li>{tripLength}</li>
-                      <li>{stops}</li>
-                      {tier && tierLabel ? (
-                        <li className="text-ink inline-flex items-center gap-1.5 font-medium">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block size-2.5"
-                            style={{
-                              background: TIER_COLOR[tier] ?? 'currentColor',
-                              clipPath: TIER_SHAPE[tier] ?? 'none',
-                            }}
-                          />
-                          {tierLabel}
-                        </li>
-                      ) : null}
-                    </ul>
+                  {excludedNote ? <p className="text-caution-ink text-sm">{excludedNote}</p> : null}
 
-                    {excludedNote ? (
-                      <p className="text-caution-ink text-sm">{excludedNote}</p>
-                    ) : null}
-
-                    <div className="mt-auto flex flex-col gap-1 pt-1">
-                      <a
-                        href={card.aboutHref}
-                        className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
-                      >
-                        About {card.name}
-                        <Icon name="arrow-right" size={1} className="size-4" />
-                      </a>
-                      <a
-                        href={compareHref(card.code)}
-                        className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
-                      >
-                        Compare dates
-                        <span className="sr-only"> for {card.name}</span>
-                        <Icon name="arrow-right" size={1} className="size-4" />
-                      </a>
-                      <p className="text-dim text-xs">
-                        <Credit card={card} />
-                      </p>
-                    </div>
+                  <div className="mt-auto flex flex-col gap-1 pt-1">
+                    <a
+                      href={card.aboutHref}
+                      className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      About {card.name}
+                      <Icon name="arrow-right" size={1} className="size-4" />
+                    </a>
+                    <a
+                      href={compareHref(card.code)}
+                      className="text-accent-ink inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      Compare dates
+                      <span className="sr-only"> for {card.name}</span>
+                      <Icon name="arrow-right" size={1} className="size-4" />
+                    </a>
+                    <p className="text-dim text-xs">
+                      <Credit card={card} />
+                    </p>
                   </div>
-                </li>
-              ),
-            )}
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </Container>

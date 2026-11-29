@@ -240,3 +240,7 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - `src/core/home-airports.ts` (six codes, `isHomeRoute`); guard in `KiwiReadPath` and `src/db/home-route-guard.ts` (wired in `src/db/index.ts`); `searchFormDefaults().origins` is `BUD,KSC`. No rows deleted, no migration. See DECISIONS.md.
 - Checks: tsc 0, eslint 0, vitest src/search providers db core cache discovery: 152 files, 1902 passed.
+
+### No demo data, local save, Popular right now (2026-11-29)
+
+- Demo fallback removed (70b8463); destination page shows the stored price a card was made from or "No stored price yet for this place. Search it to fetch one." (91d1e20); local mode saves fetched Kiwi offers and hotel results to `.local-data/fetched.json` (11c414e); compact-search default test updated to BUD,KSC. Not verified in a browser: the destination page with a stored price (unit tests only).
