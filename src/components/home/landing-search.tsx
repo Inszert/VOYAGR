@@ -5,6 +5,7 @@ import { MoreOptionsPanel } from '@/components/discovery/more-options-panel';
 import type { AirportSuggestion } from '@/search/destination-names';
 import type { LandingPreset } from '@/discovery/landing-presets';
 import { TrackedLink } from './tracked-link';
+import { JourneyChoice } from './journey-choice';
 
 /**
  * The landing page's search: From and To as chips, dates (or Flexible), travellers, one big button,
@@ -51,11 +52,20 @@ export function LandingSearch({
         </p>
       ) : null}
 
-      <form method="get" action="/explore" data-landing-search className="flex flex-col gap-3">
+      <form
+        method="get"
+        action="/explore"
+        data-landing-search
+        className="flex flex-col gap-2 sm:gap-3"
+      >
         <input type="hidden" name="view" value={view} />
         {Object.entries(carry).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
+
+        <JourneyChoice
+          places={airports.map((airport) => ({ code: airport.code, name: airport.name }))}
+        />
 
         <div className="voyagr-search rounded-[20px] p-2">
           <SearchFieldGroup

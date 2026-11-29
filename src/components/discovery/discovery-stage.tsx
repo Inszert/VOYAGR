@@ -154,11 +154,11 @@ export function DiscoveryStage({
 
         <Container
           size="wide"
-          className="pointer-events-none relative z-10 flex flex-col gap-3 pt-0 pb-20 sm:gap-4 sm:pt-6 lg:pb-14"
+          className="pointer-events-none relative z-10 flex flex-col gap-2 pt-0 pb-20 sm:gap-4 sm:pt-6 lg:pb-14"
         >
           <div
             data-globe-overlay
-            className="flex max-w-[46rem] flex-col gap-4 group-has-[[aria-haspopup=dialog][aria-expanded=true]]/hero:pointer-events-none"
+            className="flex max-w-[46rem] flex-col gap-2 group-has-[[aria-haspopup=dialog][aria-expanded=true]]/hero:pointer-events-none sm:gap-4"
           >
             <h1
               id="stage-heading"
@@ -177,7 +177,7 @@ export function DiscoveryStage({
               )}
             </h1>
             <p
-              className="stage-rise text-ink-muted max-w-[38rem] text-[15px] leading-[1.5] sm:text-[16px]"
+              className="stage-rise text-ink-muted max-w-[38rem] text-sm leading-snug sm:text-[16px] sm:leading-[1.5]"
               style={{ '--stage-delay': '40ms' } as React.CSSProperties}
             >
               <span className="sm:hidden">{PROMISE_SHORT}</span>

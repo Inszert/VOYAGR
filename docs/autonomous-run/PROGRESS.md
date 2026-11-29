@@ -225,3 +225,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - Below 640 px a priced chip shows its price only; name, tier and source words appear on focus/tap (CSS, `.voyagr-chip-extra`). Decision in DECISIONS.md. Added a unit test that a priced chip beats an on-screen name at 412 and 1000 px.
 - Targeted run, mobile-chrome, "narrows to a destination", --repeat-each=3 --workers=1: 3 passed, 0 failed. tsc 0, eslint 0, vitest src/components src/discovery: 102 files, 884 passed.
+
+### Front page choice (2026-11-29)
+
+- Hero search: Flights / Flights + hotels / Hotels radio group (`journey-choice.tsx`, `journey-href.ts`). Flights is the existing GET to /explore; the others go to /stays (Flights + hotels adds with=flights). Booking.com not added (needs an agreement and credentials), see DECISIONS.md.
+- Browser, dev server :3300: Search bottom edge 699 px at 390x844, 709 px at 1440x900; radios 44 px high; ArrowRight moves and checks (Radix needs the key held, as a person does); Flights + hotels submit lands on /stays?with=flights. Screenshots: front-choice-390.png, front-choice-1440.png.

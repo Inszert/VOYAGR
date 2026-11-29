@@ -271,3 +271,12 @@ Reproduced against a production build of this head (NEXT_DIST_DIR=.next-e2e, the
 - Done in CSS only (`.voyagr-chip-extra` inside `.voyagr-chip[data-priced]`, a max-width 639.98px media query), so there is no SSR hazard and the camera, data and render loop are untouched. The hidden text is visually hidden, not removed, so the link's accessible name keeps the full name and price. The chip stays a link with the existing 44 px hit area (`::after`).
 - Priced chips are never hidden in favour of names: `labelPriority` ranks priced before unpriced at every width, and a unit test now pins that a name that would take a priced chip's room yields.
 - E2E "narrows to a destination": unchanged. It clicks the first visible priced chip by its href, and a tap focuses (revealing the name) and follows the link in one gesture, so the test never looked for the name as text. Nothing asserted was weakened.
+
+## Front page: the choice is back (2026-11-29)
+
+- The hero search has a radio group, "What are you looking for?": **Flights** (default), **Flights + hotels**, **Hotels**. Radix `RadioGroup` (arrow keys, one Tab stop), 44 px items, no name, so it sends nothing itself. It is a choice before submit and is not kept in the URL. Component: `src/components/home/journey-choice.tsx`; URLs: `src/search/stays/journey-href.ts`.
+- Flights is the form's own GET to `/explore`, untouched (works without JavaScript). The other two take over the submit and use the stays URL shape the stays page already reads: `/stays?destination&destinationCode&checkIn&checkOut&dates=confirmed&adults`, plus for Flights + hotels `with=flights&origins&destinations&earliestDeparture&latestReturn`.
+- A stay needs one place. If the search names none, several, "Anywhere" or a region, the link carries no destination and no dates and `/stays` opens on its own start screen, so a hotel is never guessed from the first of a list.
+- Hotel data is unchanged and says what it is: results come from the stays provider the app has (LiteAPI sandbox or the stored snapshot). Where there are no stored hotel prices the stays page already says so. No provider was added.
+- **Booking.com is not added.** It needs an affiliate or partner API agreement and credentials we do not have; this task adds no provider.
+- Phone budget: at 390x844 the Search button's bottom edge is at 699 px. To pay for the 44 px row the phone hero was tightened (gaps, and the one-line promise at text-sm); desktop spacing is unchanged.
