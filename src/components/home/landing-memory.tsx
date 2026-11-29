@@ -10,9 +10,8 @@ import { guessOrigin, ORIGINS_STORAGE_KEY, parseStoredOrigins } from '@/discover
  *
  * Renders nothing. Once, after the page is interactive, and only when neither the address nor the
  * visitor's saved home airport names an origin:
- * the last origins this browser searched from (localStorage `voyagr.lastOrigins`, a comma list of
- * airport codes, nothing else) or, failing that, a coarse guess from the time zone (see
- * `guessOrigin`: no location prompt, no request). If that differs from what the server drew, the
+ * the default departure (`guessOrigin`: KSC,BUD for everyone; no location prompt, no request). The
+ * last origins are still written to localStorage `voyagr.lastOrigins` but no longer read back. If that differs from what the server drew, the
  * page is re-opened with it as `edit=1&origins=...`, so the form, the globe and the card titles all
  * agree. The field stays an ordinary field the visitor can change. When the landing search is
  * submitted its origins are written back to the same key, and the search is counted if (and only
@@ -33,19 +32,12 @@ export function LandingMemory({
   React.useEffect(() => {
     // Neither the address nor a saved home airport is a blank to be filled with a guess.
     if (hasOriginInUrl || hasSavedOrigin) return;
-    let stored: string[] = [];
-    try {
-      stored = parseStoredOrigins(window.localStorage.getItem(ORIGINS_STORAGE_KEY));
-    } catch {
-      // Storage can be blocked. The guess below still works, and nothing is remembered.
-    }
-    const guess =
-      stored.length > 0
-        ? stored.join(',')
-        : guessOrigin(
-            Intl.DateTimeFormat().resolvedOptions().timeZone,
-            navigator.languages ?? [navigator.language],
-          );
+    // A remembered search is not read back: an old `voyagr.lastOrigins` (from an earlier build or
+    // an earlier default) used to replace KSC,BUD a moment after the page drew it.
+    const guess = guessOrigin(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      navigator.languages ?? [navigator.language],
+    );
     if (guess && guess !== serverOrigin) {
       router.replace(`/?${new URLSearchParams({ edit: '1', origins: guess }).toString()}`, {
         scroll: false,

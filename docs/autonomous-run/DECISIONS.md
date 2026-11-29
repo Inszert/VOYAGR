@@ -346,3 +346,5 @@ The visitor saves example searches, for example from BUD, KSC, VIE, BTS to anywh
 - **Window.** Departures 2027-08-01 to 2027-08-31, 7 nights, 1 traveller, EUR: the default window the home page's stored Popular reads.
 - **Skip rule.** Before an origin's batches, rows stored for that origin in the window are read; a destination whose row was observed under 12 hours ago (the explicit-search age) is left out of the batch. Rows older than that are asked for again. A failed batch is asked again up to `KIWI_ANSWER_ATTEMPTS`, then skipped.
 - **Budget.** Calls run inside `runAsRefresh`; when the refresh budget is spent the run stops with one log line. No new client: the existing MCP client paces the calls.
+
+- **No origin pre-fill from localStorage.** The default is KSC,BUD for everyone. A remembered `voyagr.lastOrigins` silently replaced it after load, which the owner saw as the From field changing by itself. The key is still written on submit, but not read back; the address and the saved home airport remain the only ways to change the starting origin.

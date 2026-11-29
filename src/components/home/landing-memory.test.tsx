@@ -17,20 +17,20 @@ vi.mock('@/app/actions/landing-events', () => ({ recordLandingEvent: vi.fn() }))
 describe('LandingMemory', () => {
   beforeEach(() => {
     replace.mockClear();
-    window.localStorage.setItem('voyagr.lastOrigins', 'VIE');
+    window.localStorage.setItem('voyagr.lastOrigins', 'BTS');
   });
   afterEach(() => {
     window.localStorage.clear();
   });
 
-  it('reopens the page at the remembered airport when the server drew another', () => {
+  it('reopens the page at the default KSC,BUD when the server drew another', () => {
     render(<LandingMemory serverOrigin="BTS" hasOriginInUrl={false} hasSavedOrigin={false} />);
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(String(replace.mock.calls[0]![0])).toContain('origins=VIE');
+    expect(decodeURIComponent(String(replace.mock.calls[0]![0]))).toContain('origins=KSC,BUD');
   });
 
-  it('leaves the page alone when the server already drew that airport', () => {
-    render(<LandingMemory serverOrigin="VIE" hasOriginInUrl={false} hasSavedOrigin={false} />);
+  it('keeps KSC,BUD when the server drew it, even with another airport remembered', () => {
+    render(<LandingMemory serverOrigin="KSC,BUD" hasOriginInUrl={false} hasSavedOrigin={false} />);
     expect(replace).not.toHaveBeenCalled();
   });
 

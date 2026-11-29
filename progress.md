@@ -635,6 +635,14 @@ disclosure under the list. Presentation only; no provider or search change.
   switches at a fixed 1.5 s (the client cannot see when the stored read ends). Server budgets are
   unchanged.
 
+- Landing cards: the nearby-airport strip is one card per airport (name, code, distance from the
+  origin, estimated transfer price and time), the self-transfer warning appears once, and the
+  no-prices case is one sentence. "Recommended trips" is a card grid (name, "from €x", route words,
+  age) placed right after the search and presets, above "Popular right now". The nearby strip names
+  the airport the list was made for, not the globe's origin. No test text changed.
+
+- Anywhere, first step: the explore page now lists the cheapest countries (stored + live, price order) with "See places" links setting country=<adm0>; the old "Anywhere is a lot of places" message is gone, and an empty list says "No prices for countries yet. Search a place to fetch some."
+
 - Stored prices now feed every page (owner-reported: Anywhere and Popular were empty after Explore had priced trips). A live best-options answer is also stored under each real pair (`storeRealPairs`); `KiwiOffersRepository.listForOrigins` reads them back (memory and parameterised Postgres); Anywhere's country list and "Popular right now" (when no snapshot exists) are built from those rows for the origins, with no provider call; the recommendation build asks again on a server error (`KIWI_ANSWER_ATTEMPTS`) and its default origin is KSC. Needs a production check: open Explore for AYT,MLA, then Anywhere and the home page.
 
 - Destination page: a "Flights from Košice and Budapest" section reads the stored rows for this place (KSC and BUD, the default August 2027 window, 1 traveller, EUR) with no provider call: one row per pair, cheapest first, with origin name and code, dates, nights, "€N total for 1 traveller", "Checked N h ago" and a "Compare dates" link to Explore; with no rows it says "No stored flights to this place yet. Search it to fetch them." with a link.
