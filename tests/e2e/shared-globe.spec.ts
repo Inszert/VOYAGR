@@ -86,8 +86,6 @@ test.describe('the persistent globe', () => {
 
     const leaving = page.getByLabel('Leaving');
     const back = page.getByLabel('Back', { exact: true });
-    // On a phone the fields are folded behind the bar's "Edit" toggle.
-    if (!(await leaving.isVisible())) await page.getByText('Edit', { exact: true }).click();
     const earliest = (await back.getAttribute('min')) ?? (await leaving.getAttribute('min'));
     expect(earliest).toBeTruthy();
     const { friday, sunday } = weekendOnOrAfter(earliest!);
@@ -117,7 +115,10 @@ test.describe('the persistent globe', () => {
     await expectSameGlobe(page);
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
+    // Back is the front page. Its address may carry `?edit=1&origins=...`: once it is interactive
+    // the page opens itself again with the remembered or guessed departure airport (a replace,
+    // not a new history entry), so it is the page that is asserted, not the query.
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/');
     await expectSameGlobe(page);
   });
 });

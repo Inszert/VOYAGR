@@ -59,35 +59,20 @@ export function aSearch(
 }
 
 /**
- * Open the search's folded controls.
+ * Get to the search's fields.
  *
- * On a desktop that is the "Options" toggle on the bar (the lenses, the date
- * flexibility chips and "More options" live behind it). Under 1024px the whole
- * form is folded behind the same toggle, labelled "Edit", and the fields are
- * not in the accessibility tree until it is open. It is one checkbox either
- * way, driven by CSS alone, so there is no hydration to wait for.
+ * The front page's search shows its fields at every width (From, To, dates, travellers, Search);
+ * what it folds is "More options", which a test opens itself with
+ * `page.locator('summary', { hasText: 'More options' })`. There is no toggle to press, so this
+ * waits for the bar's entrance motion to finish (a press that lands while it is still moving goes
+ * down on one control and comes up on another) and for the first field to be in place.
+ *
+ * Kept as the one step every spec takes before it types, so a future fold has one place to be
+ * handled.
  */
 export async function openSearch(page: Page): Promise<void> {
-  // The bar rises into place on arrival. A press that lands while it is still
-  // moving goes down on the label and comes up on whatever slid under the
-  // pointer, which is no click at all - so wait for the motion to finish.
   await waitForEntranceMotion(page);
-
-  const toggle = page.getByRole('checkbox', { name: 'Show every search option' });
-  if (!(await toggle.isChecked())) {
-    // The checkbox is visually hidden so the label can be the control.
-    await page.locator('label[for="hero-search-open"]').click();
-  }
-  await expect(toggle).toBeChecked();
-}
-
-/** Fold the search's controls away again, as the same toggle does. */
-export async function closeSearch(page: Page): Promise<void> {
-  const toggle = page.getByRole('checkbox', { name: 'Show every search option' });
-  if (await toggle.isChecked()) {
-    await page.locator('label[for="hero-search-open"]').click();
-  }
-  await expect(toggle).not.toBeChecked();
+  await expect(page.getByRole('combobox', { name: /^From/ })).toBeVisible();
 }
 
 /**
@@ -116,13 +101,56 @@ export async function hydrated(target: Locator): Promise<void> {
 /**
  * Name the places a search from the front page is for.
  *
- * The front page's "To" opens on "anywhere", and an anywhere search is a path
- * (a country, then one of its airports, then its trips) that lists priced
- * destinations rather than ranked trips. A test that wants ranked trips from
- * the form names its places first, as a person who knows where they are going
- * does.
+ * The front page's "To" opens on an "Anywhere" chip, and an anywhere search is a path (a country,
+ * then one of its airports, then its trips) that lists priced destinations rather than ranked
+ * trips. A test that wants ranked trips from the form names its places first, as a person who
+ * knows where they are going does: the Anywhere chip is removed, then each code is typed and
+ * chosen with Enter, one chip each.
  */
 export async function chooseAPlace(page: Page, places = 'AYT, CHQ, SPU'): Promise<void> {
   await openSearch(page);
-  await page.getByRole('combobox', { name: /^To/ }).fill(places);
+  const to = page.getByRole('combobox', { name: /^To/ });
+  await hydrated(to);
+
+  const chosen = page.getByRole('list', { name: 'Chosen destinations' });
+  for (const remove of await chosen.getByRole('button', { name: /^Remove / }).all()) {
+    await remove.click();
+  }
+
+  const codes = places.split(/[\s,]+/).filter(Boolean);
+  for (const code of codes) {
+    await to.fill(code);
+    // The first Enter chooses the suggestion; it does not submit the form.
+    await to.press('Enter');
+    await expect(chosen.getByText(code, { exact: true })).toBeVisible();
+  }
+}
+
+/**
+ * The places chosen in a place field, as the codes on its chips.
+ *
+ * A place field is a list of chips with a box beside it, so what it holds is read off the chips,
+ * not off the box (which holds only what is being typed).
+ */
+export async function chosenPlaces(page: Page, field: 'From' | 'To'): Promise<string[]> {
+  const list = page.getByRole('list', {
+    name: field === 'From' ? 'Chosen departure places' : 'Chosen destinations',
+  });
+  return (await list.getByRole('listitem').allInnerTexts()).map((text) =>
+    text.trim().split(/\s+/)[0]!.replace(/,$/, ''),
+  );
+}
+
+/** Replace the departure places with one, the way a person does: remove the chips, type, Enter. */
+export async function chooseAnOrigin(page: Page, code: string): Promise<void> {
+  const from = page.getByRole('combobox', { name: /^From/ });
+  await hydrated(from);
+  const chosen = page.getByRole('list', { name: 'Chosen departure places' });
+  for (const remove of await chosen.getByRole('button', { name: /^Remove / }).all()) {
+    await remove.click();
+  }
+  await from.fill(code);
+  // The first Enter chooses the suggestion; it does not submit the form.
+  await from.press('Enter');
+  await expect(chosen.getByText(code, { exact: true })).toBeVisible();
 }

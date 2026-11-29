@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { axeFindings } from './support/axe';
-import { openSearch, hydrated } from './support/searches';
+import { chooseAnOrigin, chosenPlaces, openSearch, hydrated } from './support/searches';
 
 /**
  * Accounts end to end.
@@ -180,7 +180,8 @@ test.describe('preferences and the search form', () => {
 
     // Under 1024px the fields are folded behind the bar's "Edit".
     await openSearch(page);
-    await expect(page.getByRole('combobox', { name: /^From/ })).toHaveValue('BTS');
+    // The saved home airport is the one chip in From.
+    await expect.poll(() => chosenPlaces(page, 'From')).toEqual(['BTS']);
     // Currency and style sit behind "More options"; opening it is what a
     // person does to check them, and hidden controls are not in the tree.
     await page.locator('summary', { hasText: 'More options' }).click();
@@ -201,7 +202,7 @@ test.describe('preferences and the search form', () => {
 
     await page.goto('/');
     await openSearch(page);
-    await page.getByRole('combobox', { name: /^From/ }).fill('VIE');
+    await chooseAnOrigin(page, 'VIE');
     await page.getByRole('button', { name: 'Search trips' }).click();
 
     // The search that ran is the one in front of the user, not the saved one:
@@ -209,7 +210,7 @@ test.describe('preferences and the search form', () => {
     await expect(page).toHaveURL(/origins=VIE/);
     await page.getByRole('link', { name: 'Change search' }).click();
     await openSearch(page);
-    await expect(page.getByRole('combobox', { name: /^From/ })).toHaveValue('VIE');
+    await expect.poll(() => chosenPlaces(page, 'From')).toEqual(['VIE']);
   });
 
   test('changing a password signs every session out', async ({ page }) => {

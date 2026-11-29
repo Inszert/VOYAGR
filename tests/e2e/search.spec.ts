@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axeFindings, waitForEntranceMotion } from './support/axe';
 import { watchRequests } from './support/requests';
-import { aSearch, chooseAPlace, closeSearch, hydrated, openSearch } from './support/searches';
+import { aSearch, chooseAPlace, hydrated, openSearch } from './support/searches';
 
 /**
  * Search end to end.
@@ -47,17 +47,15 @@ async function settled(page: import('@playwright/test').Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 
   /*
-   * And the panel's own controls are live.
+   * And the search's own controls are live.
    *
-   * A chip proves the globe has mounted; it does not prove the lens row has,
-   * and pressing a key on a link whose handler has not attached yet is a test
-   * measuring how busy the machine is. The row sets `data-ready` from its own
-   * effect, so this waits for the thing under test to be interactive rather
-   * than for a proxy that happens to correlate with it.
+   * A chip proves the globe has mounted; it does not prove the search has,
+   * and pressing a key in a form whose handlers have not attached yet is a test
+   * measuring how busy the machine is. React marks a node it has hydrated, so
+   * this waits for the first field of the search to carry that mark rather than
+   * for a proxy that happens to correlate with it.
    */
-  await page
-    .locator('nav[aria-label="Kind of trip"] [data-ready]')
-    .waitFor({ state: 'attached', timeout: 20_000 });
+  await hydrated(page.getByRole('combobox', { name: /^From/ }));
 }
 
 /**
@@ -160,8 +158,10 @@ test.describe('discovery', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /See where you can go/ }),
     ).toBeVisible();
-    // The globe in words: a region of destinations, each with a price, before
-    // anyone has typed anything.
+    // The globe in words lives on the explorer, which is where "See prices" and the
+    // primary navigation lead: a region of destinations, each with a price, before
+    // anyone has typed anything. The front page is the hero and its search.
+    await page.goto('/explore');
     const rail = page.getByRole('region', { name: /destinations, ranked by/ });
     await expect(rail).toBeVisible();
     expect(await rail.getByRole('listitem').count()).toBeGreaterThan(1);
@@ -169,44 +169,51 @@ test.describe('discovery', () => {
 
     // D20: honesty is in the words, not a chip. Every price is a "from" price,
     // and nothing on the rail is labelled as demo data.
-    await expect(rail.getByRole('link', { name: /, from €\d[\d,.]*/ }).first()).toBeVisible();
+    // The price sits in the card beside the link that names the place.
+    await expect(
+      rail
+        .getByRole('listitem')
+        .filter({ hasText: /from €\d[\d,.]*/ })
+        .first(),
+    ).toBeVisible();
     await expect(rail.getByText('Demo data')).toHaveCount(0);
     await expect(rail.getByText('Indicative')).toHaveCount(0);
   });
 
-  test('offers the lenses as links across the top of the search', async ({ page }) => {
+  test('offers quick starts as links under the search', async ({ page }) => {
     await page.goto('/');
 
-    // The lenses are folded into the search until it is opened.
-    const lenses = page.getByRole('navigation', { name: 'Kind of trip' });
-    await expect(lenses).toBeHidden();
+    // The kinds of trip a person can start from are three links under the search. They are
+    // plain links (they work without JavaScript), not a fold the search has to be opened for.
     await openSearch(page);
-    await expect(lenses).toBeVisible();
-    await expect(lenses.getByRole('link', { name: /Beach escapes/ })).toBeVisible();
+    const starts = page.getByRole('navigation', { name: 'Quick starts' });
+    await expect(starts).toBeVisible();
+    await expect(starts.getByRole('link', { name: /Warm escape in winter/ })).toBeVisible();
+    await expect(starts.getByRole('link')).toHaveCount(3);
   });
 
-  test('picking a lens runs a search ranked that way', async ({ page }) => {
-    // Section 6: choosing a category must immediately affect the search.
+  test('picking a quick start fills the search ranked that way, and Search runs it', async ({
+    page,
+  }) => {
+    // Section 6: choosing a category must immediately affect the search. A quick start fills the
+    // form and searches nothing until Search is pressed, so the effect is on the form first.
     await page.goto('/');
     await settled(page);
     await openSearch(page);
-    await page.getByRole('link', { name: /Travel cheaply/ }).click();
+    await page.getByRole('link', { name: /Cheapest week from/ }).click();
 
-    // A lens is a whole search, fanned out across every destination the
-    // catalogue can price, and this is the first one the server has run. The
-    // default timeout is for a page that is already there; this is waiting on
-    // work, and on a machine running several browsers at once it is slower
-    // than the assertion below it.
-    await expect(page.getByRole('heading', { name: /trips? match|No trip matched/ })).toBeVisible({
-      timeout: 20_000,
-    });
-    await page.getByRole('link', { name: 'Change search' }).click();
-    await openSearch(page);
+    await expect(page).toHaveURL(/optimisationMode=cheapest/);
     await page.locator('summary', { hasText: 'More options' }).click();
     // "More options" asks this as a group of radios, not a dropdown.
     await expect(
       page.getByRole('group', { name: 'Optimise for' }).getByRole('radio', { checked: true }),
     ).toHaveValue('cheapest');
+
+    // Search carries it on to the explorer, and the explorer's address keeps it. It is a whole
+    // search across every destination the catalogue can price, and the first one the server
+    // has run, so it is slower than the assertion below it.
+    await page.getByRole('button', { name: 'Search trips' }).click();
+    await expect(page).toHaveURL(/\/explore\?.*optimisationMode=cheapest/, { timeout: 20_000 });
   });
 
   test('keeps the globe on the page once there are results', async ({ page }) => {
@@ -232,13 +239,12 @@ test.describe('discovery', () => {
     await settled(page);
     await openSearch(page);
 
-    const lens = page.getByRole('link', { name: /City breaks/ });
-    await lens.focus();
-    await expect(lens).toBeFocused();
+    const start = page.getByRole('link', { name: /Weekend city break/ });
+    await start.focus();
+    await expect(start).toBeFocused();
 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/travelStyle=explore/);
-    await page.getByRole('link', { name: 'Change search' }).click();
     await openSearch(page);
     await page.locator('summary', { hasText: 'More options' }).click();
     await expect(
@@ -271,8 +277,15 @@ test.describe('running a search', () => {
     // from the URL, so nothing about the search is lost on the way.
     await page.getByRole('link', { name: 'Change search' }).click();
     await openSearch(page);
-    await expect(page.getByRole('combobox', { name: /^From/ })).toHaveValue('VIE');
-    await expect(page.getByRole('combobox', { name: /^To/ })).toHaveValue('AYT, CHQ, SPU');
+    // The places are chips now, and the combobox beside them holds only what is being typed.
+    const from = page.getByRole('list', { name: 'Chosen departure places' });
+    await expect(from.getByRole('listitem')).toHaveCount(1);
+    await expect(from.getByText('VIE', { exact: true })).toBeVisible();
+    const to = page.getByRole('list', { name: 'Chosen destinations' });
+    await expect(to.getByRole('listitem')).toHaveCount(3);
+    for (const code of ['AYT', 'CHQ', 'SPU']) {
+      await expect(to.getByText(code, { exact: true })).toBeVisible();
+    }
     await expect(page.getByLabel('Leaving')).toHaveValue(SEARCH.earliest);
     await expect(page.getByLabel('Back', { exact: true })).toHaveValue(SEARCH.latest);
   });
@@ -345,14 +358,42 @@ test.describe('running a search', () => {
     await page.goto('/');
 
     await openSearch(page);
+    // A departure place is a chip now, so what the browser can refuse is an empty one: the
+    // message is beside the field, the focus is in it, and nothing else is thrown away.
     const origins = page.getByRole('combobox', { name: /^From/ });
-    await origins.fill('VIENNA');
+    await hydrated(origins);
+    const leaving = page.getByLabel('Leaving');
+    const kept = await leaving.inputValue();
+    const chosen = page.getByRole('list', { name: 'Chosen departure places' });
+    for (const remove of await chosen.getByRole('button', { name: /^Remove / }).all()) {
+      await remove.click();
+    }
     await page.getByRole('button', { name: 'Search trips' }).click();
 
     await expect(origins).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByText('Choose where you are leaving from: an airport or a city.'),
+    ).toBeVisible();
+    await expect(page).not.toHaveURL(/\/explore/);
+    await expect(leaving).toHaveValue(kept);
+  });
+
+  test('says what the server refused in a searched address, and keeps what was typed', async ({
+    page,
+  }) => {
+    // An address (a bookmark, a hand-built link) can still carry a place that is not a code. The
+    // form comes back with the message beside the field and the word as it was written.
+    const bad = aSearch('AYT', '/').path.replace('origins=VIE', 'origins=VIENNA');
+    await page.goto(bad);
+
     await expect(page.getByText('Use three-letter airport codes, such as VIE.')).toBeVisible();
-    // What the user typed comes back, rather than being thrown away.
-    await expect(origins).toHaveValue('VIENNA');
+    await expect(
+      page.getByRole('list', { name: 'Chosen departure places' }).getByText('VIENNA'),
+    ).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^From/ })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   test('explains an empty result set instead of showing nothing', async ({ page }) => {
@@ -672,17 +713,19 @@ test.describe('the globe', () => {
   test('answers "where can I go" without any JavaScript drawing it', async ({ page }) => {
     // The canvas is decoration; the rail is the content. Every destination on
     // the globe is here too, in the same order, with the same figures.
-    await page.goto('/');
+    await page.goto('/explore');
 
     const rail = page.getByRole('region', { name: /destinations, ranked by/ });
     await expect(rail).toBeVisible();
 
     const entries = rail.getByRole('listitem');
     expect(await entries.count()).toBeGreaterThan(1);
-    // Each one is a way into a search for that place, with its price in the name.
-    await expect(
-      rail.getByRole('link', { name: /^Search trips to .+, from €\d/ }).first(),
-    ).toHaveAttribute('href', /destinations=[A-Z]{3}/);
+    // Each one is a way into a search for that place, with its price in the same card.
+    await expect(rail.getByRole('link', { name: /^Search trips to .+/ }).first()).toHaveAttribute(
+      'href',
+      /destinations=[A-Z]{3}/,
+    );
+    await expect(entries.filter({ hasText: /from €\d/ }).first()).toBeVisible();
   });
 
   test('explains why each destination appears', async ({ page }) => {
@@ -694,7 +737,7 @@ test.describe('the globe', () => {
   });
 
   test('reorders when the ranking changes, and says so in the URL', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/explore');
 
     await page
       .getByRole('navigation', { name: 'Rank by' })
@@ -725,7 +768,7 @@ test.describe('the globe', () => {
   });
 
   test('says what it cannot yet compare', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/explore');
 
     const rail = page.getByRole('region', { name: /destinations, ranked by/ });
     await expect(rail.getByText(/Flights only for now/)).toBeVisible();
@@ -734,7 +777,7 @@ test.describe('the globe', () => {
   test('draws a globe from data we ship, reaching nobody', async ({ page }) => {
     const requests = watchRequests(page);
 
-    await page.goto('/');
+    await page.goto('/explore');
     await expect(page.getByRole('region', { name: /destinations, ranked by/ })).toBeVisible();
 
     // The canvas is present and the style actually loaded - the failure this
@@ -751,9 +794,12 @@ test.describe('the globe', () => {
   });
 
   test('puts every price on the globe as a link, in the words of a price', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/explore');
 
-    const chips = page.locator('a[data-destination]');
+    // A priced destination is a pin that says "from" and a figure. The globe also names places it
+    // has no price for, as labels that open a search for them; those are links too, and they come
+    // and go as the map loads, so they are not what is counted here.
+    const chips = page.locator('a[data-destination]').filter({ hasText: /from €\d/ });
     // Every destination has a chip. Some are hidden at any one moment - behind
     // the planet, or overlapping a better-ranked one - so the visible set is
     // asked for separately rather than assuming the first one is on screen.
@@ -768,7 +814,7 @@ test.describe('the globe', () => {
     const listed = rail.getByRole('list', {
       name: /^(Destinations|From .+ tonight|More places to go)$/,
     });
-    expect(await chips.count()).toBe(await listed.getByRole('listitem').count());
+    await expect(chips).toHaveCount(await listed.getByRole('listitem').count());
 
     // D20: no provenance chip. A price says "from", and the destination it
     // belongs to is in the link.
@@ -779,22 +825,22 @@ test.describe('the globe', () => {
   });
 
   test('selects a country without the globe, and narrows the rail to it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/explore');
 
     await page.getByRole('combobox', { name: 'Explore a country' }).selectOption('ESP');
     await page.getByRole('button', { name: 'Go' }).click();
 
     await expect(page).toHaveURL(/country=ESP/);
     await expect(page.getByRole('region', { name: /\d+ places? priced in Spain/ })).toBeVisible();
-    // The search follows the selection: its destinations are Spain's airports.
+    // The search follows the selection: its destinations are Spain's airports, one chip each.
     await openSearch(page);
-    await expect(page.getByRole('combobox', { name: /^To/ })).toHaveValue('PMI');
+    await expect(
+      page.getByRole('list', { name: 'Chosen destinations' }).getByText('PMI', { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Spain's airports, or any codes.")).toBeVisible();
 
-    // Open, the search covers the globe's own controls on a phone; closed again,
-    // the way back to the whole world is reachable.
-    await closeSearch(page);
-
+    // The way back to the whole world is reachable, on a phone too: the globe's own
+    // controls sit with the planet, not under the form.
     await page
       .getByRole('link', { name: /Show the whole world/ })
       .first()
@@ -804,7 +850,7 @@ test.describe('the globe', () => {
 
   test('says plainly when a country has nothing priced', async ({ page }) => {
     // Eritrea has no airport in the catalogue, so nothing there can be priced.
-    await page.goto('/?country=ERI');
+    await page.goto('/explore?country=ERI');
 
     await expect(
       page.getByRole('heading', { name: 'Nothing priced in Eritrea yet' }),
@@ -812,7 +858,7 @@ test.describe('the globe', () => {
   });
 
   test('has no accessibility violations across the stage and the rail', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/explore');
     await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
     // Judged on the settled page, after the entrance motion has finished.
     await waitForEntranceMotion(page);

@@ -29,18 +29,22 @@ test.describe('stays', () => {
   test('is offered on the front page rather than hidden', async ({ page }) => {
     await page.goto('/');
 
-    // The first question, asked before any field, one fold into the search.
+    // The front page's search is for trips; the hotels-only and flights-plus-hotels choice moved
+    // to the stays page's own tabs when the landing search was rebuilt, so the way in from the
+    // front page is the navigation, like every other first-class search. Below 1024px the
+    // navigation is in the menu.
     await openSearch(page);
-    await expect(page.getByText('What are you looking for?')).toBeVisible();
+    await openMenuIfPhone(page);
+    const stays = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', {
+      name: 'Stays',
+    });
+    await expect(stays).toBeVisible();
+
+    // And it leads to where the choice is asked.
+    await stays.click();
+    await expect(page).toHaveURL(/\/stays/);
     await expect(page.getByRole('link', { name: 'Hotels', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Flights + Hotels' })).toBeVisible();
-
-    // And in the navigation, like every other first-class search. Below
-    // 1024px the navigation is in the menu.
-    await openMenuIfPhone(page);
-    await expect(
-      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Stays' }),
-    ).toBeVisible();
   });
 
   test('nothing searched shows the form and one h1', async ({ page }) => {

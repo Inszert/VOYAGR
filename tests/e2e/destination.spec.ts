@@ -81,7 +81,8 @@ test.describe('a destination page', () => {
   });
 
   test('is reachable from the discovery map', async ({ page }) => {
-    await page.goto('/');
+    // The ranked destinations are the explorer's; the front page is the hero and its search.
+    await page.goto('/explore');
 
     const map = page.getByRole('region', { name: /destinations, ranked by/ });
     await map

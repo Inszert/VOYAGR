@@ -196,6 +196,9 @@ test.describe('the globe controls', () => {
     for (const name of ['Globe', 'Map']) {
       const button = group.getByRole('button', { name });
       await expect(button).toBeVisible();
+      // The hero is taller than a phone's screen, so "reachable" includes a scroll. Without it the
+      // point at the button's centre can be below the screen, where nothing is hit at all.
+      await button.scrollIntoViewIfNeeded();
 
       const box = await button.boundingBox();
       expect(box, `${name} has a box`).not.toBeNull();

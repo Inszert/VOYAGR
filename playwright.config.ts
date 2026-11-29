@@ -43,6 +43,16 @@ export default defineConfig({
   use: {
     baseURL,
     /*
+     * One time zone for every run.
+     *
+     * The front page starts From at a guess made from the browser's time zone
+     * (`src/discovery/origin-guess.ts`), and opens itself again with that guess when it differs
+     * from the server's own start. Left to the machine, the suite starts From at wherever its
+     * developer lives and passes or fails by their zone. Vienna is the server's own default
+     * origin, so the guess and the draw agree and the page does not reopen under a test.
+     */
+    timezoneId: 'Europe/Vienna',
+    /*
      * Every test starts with the cookie question already answered (declined),
      * so the consent banner is not sitting over the controls under test. The
      * consent spec opts out with an empty storage state and tests the banner.
