@@ -210,7 +210,7 @@
    * half, and wrong for the half the sun is on, which is most of what anybody
    * looks at. The night cap over it is what makes it near-black after dark.
    */
-  --color-stage-sea: #1b3a5c;
+  --color-stage-sea: #1a4468;
   --color-stage-sea-deep: #060d16;
   /* The blue the atmosphere scatters at the limb, and in the halo beyond it. */
   --color-stage-atmosphere: #4f9dff;
@@ -237,7 +237,7 @@
    * down and the hue towards olive is most of the difference between a globe
    * that looks drawn and one that looks photographed.
    */
-  --color-stage-land: #46583c;
+  --color-stage-land: #4d6340;
   --color-stage-land-hover: oklch(0.63 0.1 148);
   --color-stage-land-lit: oklch(0.72 0.12 150);
   --color-stage-desert: oklch(0.73 0.045 80);
@@ -315,6 +315,36 @@
   --color-stage-sky-dry: oklch(0.82 0.15 85);
   --color-stage-chip: rgba(12, 16, 27, 0.78);
   --color-stage-chip-ink: var(--color-text);
+
+
+  /*
+   * Explore redesign tokens (docs/design/explore-redesign.md). Contrast ratios
+   * are recorded there; every one clears 4.5:1 as text on bg, panel and a chip.
+   *
+   * Trip kinds: categorical. Always drawn with a shape and a word.
+   * Price tiers: sequential, lowest to highest price. Always a shape and a word,
+   * and never a status: an expensive trip is not an error.
+   */
+  --color-kind-flights: #8fc1ff;
+  --color-kind-stays: #c9aaf2;
+  --color-kind-both: #d9a877;
+  --color-tier-cheapest: #7fe3b3;
+  --color-tier-good: #8fc1ff;
+  --color-tier-expensive: #f2b684;
+  /* The body of a globe price chip: dark enough to carry its own contrast. */
+  --color-chip-surface: rgba(8, 11, 20, 0.9);
+  /* The focus ring: 11.8:1 on the page, 11.1:1 on a panel. */
+  --color-focus: #e2c0a0;
+
+  /* An 8px grid. A half step (4px) is allowed only inside a control. */
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 3rem;
+  --space-6: 4rem;
+
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 28px -8px rgba(0, 0, 0, 0.55);
 
   /* A control inside something else: a zoom button, a small glass chip. */
   --radius-control: 0.625rem;
@@ -525,6 +555,12 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    /*
+     * The cookie bar is fixed to the bottom and publishes its height as
+     * `--consent-h`; the page leaves that much room so the bar never covers
+     * the end of a form or a result. Zero once a choice is made.
+     */
+    padding-bottom: var(--consent-h, 0px);
   }
 
   /*
@@ -553,7 +589,7 @@
    * they did not ask for, while keyboard users always are.
    */
   :focus-visible {
-    outline: 2px solid var(--color-brand-500);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
     border-radius: 2px;
   }
@@ -2436,4 +2472,90 @@
   .voyagr-stay-pin:focus-visible {
     transform: none;
   }
+}
+
+/*
+ * Price tiers and trip kinds, as shapes.
+ *
+ * Colour is never the only signal: each tier is a shape and a word, wherever it appears (a pin on
+ * the globe, the legend, a row in the best-options list). `--chip-tier` is the colour and
+ * `--chip-shape` the clip. Cheapest points down, expensive points up, good value is round.
+ * Unlayered, like the other globe-marker rules above, so it wins over the layered chip rules.
+ */
+[data-tier='cheapest'] {
+  --chip-tier: var(--color-tier-cheapest);
+  --chip-shape: polygon(0 0, 100% 0, 50% 100%);
+}
+
+[data-tier='good_value'] {
+  --chip-tier: var(--color-tier-good);
+  --chip-shape: circle(50%);
+}
+
+[data-tier='expensive'] {
+  --chip-tier: var(--color-tier-expensive);
+  --chip-shape: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* A price pin: a rounded chip with its own dark body, edged in its tier's colour. */
+.voyagr-chip.voyagr-chip-tiered {
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  text-shadow: none;
+}
+
+.voyagr-chip.voyagr-chip-tiered::before {
+  inset: 0;
+  border-radius: 0.875rem;
+  background: var(--color-chip-surface);
+  border: 1px solid color-mix(in oklab, var(--chip-tier) 65%, transparent);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.5);
+}
+
+.voyagr-chip.voyagr-chip-tiered.voyagr-chip-on::before {
+  border: 2px solid var(--chip-tier);
+}
+
+.voyagr-chip-tiered .voyagr-chip-dot,
+.voyagr-legend-shape {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0;
+  background: var(--chip-tier);
+  clip-path: var(--chip-shape);
+  box-shadow: none;
+}
+
+.voyagr-chip-tier {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--chip-tier);
+}
+
+/* A city with no price is a name with a hollow dot: it must not read as a price pin. */
+.voyagr-chip-name .voyagr-chip-dot {
+  background: transparent;
+  border: 1.5px solid color-mix(in oklab, var(--color-text) 75%, transparent);
+  box-shadow: none;
+}
+
+.voyagr-legend {
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-chip-surface);
+  border: 1px solid var(--color-hairline);
+}
+
+.voyagr-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.voyagr-legend-shape {
+  flex: none;
+  margin: 0;
 }
