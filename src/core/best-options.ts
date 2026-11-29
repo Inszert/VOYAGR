@@ -11,6 +11,14 @@ import { ageOf } from '@/core/freshness';
 import { money, type Money } from '@/core/money';
 import type { IsoDateTime } from '@/core/trip/types';
 
+/** The most connections a trip may have and still be offered, per direction. */
+export const MAX_CONNECTIONS = 3;
+
+/** True when a trip has no more than `max` connections (default 3). A non-integer count is refused. */
+export function withinStops(stops: number, max: number = MAX_CONNECTIONS): boolean {
+  return Number.isInteger(stops) && stops >= 0 && stops <= max;
+}
+
 export type BestOptionsSort = 'price' | 'value' | 'stops' | 'shortest';
 
 export const BEST_OPTIONS_SORTS: readonly { value: BestOptionsSort; label: string }[] = [
@@ -106,8 +114,8 @@ export function perPersonOf(total: Money, travellers: number): Money {
 function candidateOrder(a: PricedCandidate, b: PricedCandidate): number {
   return (
     cmp(a.total.amount, b.total.amount) ||
-    cmp(perPersonOf(a.total, a.travellers).amount, perPersonOf(b.total, b.travellers).amount) ||
     cmp(a.stops, b.stops) ||
+    cmp(perPersonOf(a.total, a.travellers).amount, perPersonOf(b.total, b.travellers).amount) ||
     cmpStr(a.departureDate, b.departureDate) ||
     cmpStr(a.returnDate, b.returnDate) ||
     cmpStr(a.providerId, b.providerId)
@@ -163,9 +171,10 @@ function sortKey(sort: BestOptionsSort, a: BestOptionRow, b: BestOptionRow): num
   const cb = b.total as Money;
   const cur = cmpStr(ca.currency, cb.currency);
   const price = cmp(ca.amount, cb.amount);
+  // Price (above), then stops, then date; the per-person figure only breaks what is still tied.
   const tie =
-    cmp(a.perPerson?.amount ?? 0, b.perPerson?.amount ?? 0) ||
     cmp(a.stops ?? 0, b.stops ?? 0) ||
+    cmp(a.perPerson?.amount ?? 0, b.perPerson?.amount ?? 0) ||
     cmpStr(a.departureDate ?? '', b.departureDate ?? '') ||
     cmpStr(a.origin, b.origin) ||
     cmpStr(a.destination, b.destination);
@@ -189,6 +198,7 @@ export function rankBestOptions(input: RankInput): BestOptionRow[] {
   const groups = new Map<string, PricedCandidate[]>();
   for (const c of input.candidates) {
     if (!Number.isInteger(c.total.amount)) continue;
+    if (!withinStops(c.stops)) continue;
     const k = keyOf(c.origin, c.destination);
     const list = groups.get(k) ?? [];
     list.push(c);

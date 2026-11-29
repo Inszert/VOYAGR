@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_CONNECTIONS } from '@/core/best-options';
 import { fromMajor } from '@/core/money';
 import { addDays, daysInMonth, startOfMonth } from '@/core/dates';
 import type {
@@ -392,7 +393,7 @@ export class KiwiMcpFlightProvider implements FlightProvider {
         adults: query.passengers,
         currency: query.currency.toUpperCase(),
         sort: 'price',
-        ...(query.directOnly ? { max_sector_stopovers: 0 } : {}),
+        max_sector_stopovers: query.directOnly ? 0 : MAX_CONNECTIONS,
       },
       mapReturnItinerary,
       options,

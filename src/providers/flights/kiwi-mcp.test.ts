@@ -175,6 +175,35 @@ describe('kiwi-mcp: return trips', () => {
   });
 });
 
+describe('kiwi-mcp: connections', () => {
+  const asked = async (directOnly?: boolean) => {
+    const calls: Record<string, unknown>[] = [];
+    const client = {
+      callTool: async (_name: string, args: Record<string, unknown>) => {
+        calls.push(args);
+        return { ok: true as const, value: { text: payload([returnItinerary()]) } };
+      },
+      close: async () => undefined,
+    };
+    const provider = createKiwiMcpFlightProvider({ client });
+    await provider.searchFlights({
+      origins: ['VIE'],
+      destinations: ['LIS'],
+      departureDate: '2026-12-15',
+      returnDate: '2026-12-20',
+      passengers: 1,
+      currency: 'EUR',
+      ...(directOnly ? { directOnly } : {}),
+    });
+    return calls[0];
+  };
+
+  it('allows up to 3 connections by default and none for a direct-only search', async () => {
+    expect((await asked())?.max_sector_stopovers).toBe(3);
+    expect((await asked(true))?.max_sector_stopovers).toBe(0);
+  });
+});
+
 describe('kiwi-mcp: empty, malformed and partial answers', () => {
   it('an empty result is a success with nothing in it', async () => {
     const { provider } = providerFor([{ text: payload([]) }]);

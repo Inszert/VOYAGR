@@ -1,4 +1,6 @@
 import { ANYWHERE } from '@/search/schema';
+import type { CountryPrice, CountryPriceOffer } from '@/core/country-prices';
+import { countryPricesFromOffers } from '@/search/country-prices';
 import { recordVisitorSearchFromRequest } from '@/search/visitor-search';
 import { resolveWorldRegion } from '@/search/world-regions';
 import { addDays, daysBetween } from '@/core/dates';
@@ -138,6 +140,12 @@ export interface StagePage {
    * searched yet. The visitor chooses a country, then one of its airports.
    */
   readonly awaitingCountry: boolean;
+  /**
+   * Anywhere with no country chosen: the cheapest country first, from the stored discovery
+   * snapshot (3 connections at most), ordered by price. Empty otherwise. The live part is
+   * `loadCountryPricesForPage`, merged by the page with this list as `known`.
+   */
+  readonly countryPrices: readonly CountryPrice<CountryPriceOffer>[];
   readonly stage: StageData;
   readonly carry: Readonly<Record<string, string>>;
   readonly destinationsDefault: string;
@@ -571,6 +579,15 @@ export async function loadStagePage(
     localMode: isLocalMemoryMode(),
     pricesLoading: discovery?.pending ?? false,
     awaitingCountry,
+    countryPrices: awaitingCountry
+      ? countryPricesFromOffers(
+          (snapshot?.outcome.destinationSummaries ?? []).map((summary) => ({
+            destination: summary.destination,
+            total: summary.cheapestTotal,
+            stops: summary.fewestStops,
+          })),
+        )
+      : [],
     stage,
     carry,
     destinationsDefault,

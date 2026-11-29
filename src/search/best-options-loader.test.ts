@@ -58,6 +58,8 @@ describe('loadBestOptions', () => {
     for (const a of args) {
       expect(a.flyTo).toBe('AYT,MLA,SPU');
       expect(a.one_for_city).toBe(true);
+      // Up to 3 connections, never Kiwi's own default.
+      expect(a.max_sector_stopovers).toBe(3);
       expect(a.nights_in_dst_from).toBe(4);
       expect(a.nights_in_dst_to).toBe(14);
       expect(a.adults).toBe(2);

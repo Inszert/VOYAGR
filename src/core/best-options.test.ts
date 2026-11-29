@@ -135,4 +135,34 @@ describe('rankBestOptions', () => {
     expect(rows.find((r) => r.origin === 'VIE')!.ageMs).toBe(12 * 60_000);
     expect(rows.find((r) => r.origin === 'KSC')!.ageMs).toBeNull();
   });
+
+  describe('connections', () => {
+    it('drops trips with more than 3 stops and keeps exactly 3', () => {
+      const rows = rank([
+        cand({ amount: 10000, stops: 4 }),
+        cand({ amount: 30000, stops: 3, departureDate: '2027-02-01' }),
+      ]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.total!.amount).toBe(30000);
+      expect(rows[0]!.stops).toBe(3);
+    });
+
+    it('orders by price, then stops, then date', () => {
+      const rows = rank([
+        cand({ origin: 'A', amount: 20000, stops: 2, departureDate: '2027-01-01' }),
+        cand({ origin: 'B', amount: 20000, stops: 1, departureDate: '2027-03-01' }),
+        cand({ origin: 'C', amount: 20000, stops: 1, departureDate: '2027-02-01' }),
+        cand({ origin: 'D', amount: 15000, stops: 3, departureDate: '2027-05-01' }),
+      ]);
+      expect(rows.map((r) => r.origin)).toEqual(['D', 'C', 'B', 'A']);
+    });
+
+    it('picks the pair representative by price, then stops, then date', () => {
+      const rows = rank([
+        cand({ amount: 20000, stops: 2, departureDate: '2027-01-01' }),
+        cand({ amount: 20000, stops: 1, departureDate: '2027-03-01' }),
+      ]);
+      expect(rows[0]!.stops).toBe(1);
+    });
+  });
 });

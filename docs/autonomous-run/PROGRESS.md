@@ -270,3 +270,7 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 - `EXPLICIT_SEARCH_MAX_AGE_MS` is 12 hours (owner request). Tests and the DECISIONS.md entry updated.
 - The recommended trips on the home page now say the round trip in words (`RouteWords`): the origin and "back from <airport>" from the stored item's new optional `returnFrom`; older stored lists and unstated offers read "return airport not stated".
 - `flights.refresh-stale` re-lists stale rows after each batch and continues in the same run (one try per row per run) until none are left, the refresh budget is spent, or the 20-minute limit; the 6-hour schedule is unchanged.
+
+### Connections to 3 stops, cheapest countries for Anywhere (2026-11-29)
+
+- Up to 3 connections (`max_sector_stopovers: 3`, filtered again in core); sort price, stops, date. New pure `cheapestByCountry` and `src/search/country-prices.ts` (stored from the snapshot, live within 6 calls). `StagePage.countryPrices` is data only; the UI does not render it yet. See DECISIONS.md.

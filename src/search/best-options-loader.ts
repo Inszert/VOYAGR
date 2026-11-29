@@ -1,6 +1,7 @@
 import { isKnownAirport } from './destination-names';
 import { addDays, daysBetween } from '@/core/dates';
 import { EXPLICIT_SEARCH_MAX_AGE_MS } from '@/core/freshness';
+import { MAX_CONNECTIONS, withinStops } from '@/core/best-options';
 import type { PairRef, PricedCandidate } from '@/core/best-options';
 import { connectionCount } from '@/core/trip/legs';
 import type { FlightOffer, IsoDate } from '@/core/trip/types';
@@ -186,6 +187,7 @@ class OneForCityProvider implements FlightProvider {
         nights_in_dst_from: min,
         nights_in_dst_to: max,
         one_for_city: true,
+        max_sector_stopovers: MAX_CONNECTIONS,
         adults: query.passengers,
         currency: query.currency.toUpperCase(),
         sort: 'price',
@@ -358,6 +360,7 @@ export async function loadBestOptions(
     for (const offer of result.offers) {
       const candidate = candidateFromOffer(offer, request.passengers);
       if (!candidate) continue;
+      if (!withinStops(candidate.stops)) continue;
       if (!wanted.has(`${candidate.origin}-${candidate.destination}`)) continue;
       if (candidate.returnDate > request.latestReturn) continue;
       candidates.push(candidate);
