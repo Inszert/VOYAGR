@@ -5,6 +5,7 @@ import { ImageCredits } from '@/components/home/image-credits';
 import { PopularNow } from '@/components/home/popular-now';
 import { toPopularNowCards } from '@/components/home/popular-now-data';
 import { loadStoredPopular } from '@/search/stored-popular';
+import { searchFormDefaults } from '@/search/form-defaults';
 import {
   AllDestinations,
   Faq,
@@ -174,6 +175,9 @@ export default async function DiscoverPage({
    * list is older than 12 h the client asks the server action, which builds through the service.
    */
   const recoOrigin = recommendationOrigin(page.formDefaults.origins);
+  // The owner's default window (August 2027), not the lens dates built from today, so the stored
+  // Popular rows are the ones Explore wrote.
+  const popularDefaults = { ...page.formDefaults, ...searchFormDefaults(page.today) };
   const recoView = (
     await withDeadlineOr(
       peekHomeRecommendations(
@@ -227,7 +231,7 @@ export default async function DiscoverPage({
       await withDeadlineOr(
         loadStoredPopular(
           getRepositories().kiwiOffers,
-          page.formDefaults,
+          popularDefaults,
           localImages,
           (code, origin) =>
             `/explore?${new URLSearchParams({
