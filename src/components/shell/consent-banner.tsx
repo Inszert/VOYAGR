@@ -108,15 +108,16 @@ export function ConsentBanner({ initialChoice }: ConsentBannerProps) {
       ref={ref}
       role="region"
       aria-label="Cookies"
-      // A compact card in the bottom-left corner, not a bar across the page: it never spans the
-      // form or the search button, and the globe side of the screen stays clear.
-      className="bg-panel border-hairline fixed bottom-3 left-3 z-40 w-[min(21rem,calc(100vw-1.5rem))] rounded-(--radius-card) border p-4 shadow-[0_8px_32px_rgb(0_0_0/0.45)] sm:bottom-4 sm:left-4"
+      // A compact card, not a bar across the page. On a wide screen it sits bottom-right, over the
+      // globe, because the form, the Search button and the quick starts are on the left. On a phone
+      // it is short enough (about 130px) that the Search button stays above it.
+      className="bg-panel border-hairline fixed bottom-3 left-3 z-40 w-[min(21rem,calc(100vw-1.5rem))] rounded-(--radius-card) border p-3 shadow-[0_8px_32px_rgb(0_0_0/0.45)] sm:bottom-4 sm:left-4 sm:p-4 xl:right-4 xl:left-auto"
     >
-      <p className="text-text text-sm leading-relaxed">
+      <p className="text-text text-[13px] leading-[1.45] sm:text-sm sm:leading-relaxed">
         One partner script (Travelpayouts) tracks bookings made through our links. We build no ads
         profile.
       </p>
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-1.5 flex items-center gap-2 sm:mt-2">
         <a
           href="/privacy#cookies"
           className="text-accent-ink inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4 hover:no-underline"

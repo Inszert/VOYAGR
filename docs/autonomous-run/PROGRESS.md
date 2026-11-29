@@ -150,3 +150,9 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Local storage: `voyagr.lastOrigins` only (comma list of up to five airport codes, written when the landing form is submitted). No other storage. Event counts (landing_search, preset_click, watch_signup_click) are one server log line with the event name, only when the visitor accepted the cookie choice.
 - Lighthouse: NOT measured. A dev server on :3300 owns .next (a production build would break it) and no lighthouse runner is installed.
 - Known: at 390x844 the Search button is just below the fold, and on a first visit the cookie card covers the lower part of the form.
+
+### 2026-11-29 Job 5b: landing polish
+- Search button bottom edge at 390x844: 670 px (was 799), above the cookie card (top 699). 1440x800: the cookie card is bottom-right (x 1088 to 1424), covers none of the form, button (587-643) or quick starts (711-755). Overflow 0 at both.
+- Keyboard pass (Chrome, Tab): every stop had a visible ring except the search's own inputs; fixed. Contrast (sampled behind the text, median): h1 19:1, accent 11:1, promise 7:1, Search label 5.0:1 (min 4.96), presets 19:1, cookie text 19:1, legend words 19:1, field labels 4.9:1.
+- og:image added (public/og/landing.png via scripts/generate-og.mjs). Screenshots: landing-after2-{1440,390}.png.
+- tsc 0, eslint 0, vitest src/components src/app: 83 files, 717 passed.

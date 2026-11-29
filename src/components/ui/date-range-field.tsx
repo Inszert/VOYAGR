@@ -171,7 +171,7 @@ export function DateRangeField({
         bare ? 'gap-0.5' : 'gap-1.5',
         bare &&
           rule &&
-          'border-hairline border-t pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-2.5',
+          'border-hairline border-l pl-2.5',
       )}
     >
       <Label.Root
@@ -239,7 +239,7 @@ export function DateRangeField({
     >
       <PopoverAnchor asChild>
         <div className={cn('relative min-w-0', className)}>
-          <div className={cn('grid min-w-0 gap-2.5 sm:grid-cols-2', bare && 'pr-10')}>
+          <div className={cn('grid min-w-0 gap-2.5 sm:grid-cols-2', bare && 'grid-cols-2 pr-11')}>
             {half(
               startId,
               startLabel,

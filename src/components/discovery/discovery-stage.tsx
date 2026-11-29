@@ -67,6 +67,9 @@ export interface DiscoveryStageProps {
   action: '/' | '/explore';
 }
 
+/** A phone's first screen has to hold the Search button, so it gets the promise in one breath. */
+const PROMISE_SHORT = 'Flights, hotel and airport transfer, priced together before you book.';
+
 const PROMISE =
   'Flights, a hotel and the ride from the airport, priced together, so you see what the whole trip costs before you book anything.';
 
@@ -144,7 +147,7 @@ export function DiscoveryStage({
 
         <Container
           size="wide"
-          className="pointer-events-none relative z-10 flex flex-col gap-4 pt-3 pb-10 sm:pt-6 lg:pb-14"
+          className="pointer-events-none relative z-10 flex flex-col gap-3 pt-0 pb-10 sm:gap-4 sm:pt-6 lg:pb-14"
         >
           <div
             data-globe-overlay
@@ -152,7 +155,7 @@ export function DiscoveryStage({
           >
             <h1
               id="stage-heading"
-              className="stage-rise max-w-[22ch] text-[2.125rem] leading-[1.04] tracking-[-0.03em] text-balance sm:text-[3rem] lg:text-[3.25rem]"
+              className="stage-rise max-w-[22ch] text-[1.875rem] leading-[1.06] tracking-[-0.03em] text-balance sm:text-[3rem] lg:text-[3.25rem]"
               style={{ '--stage-delay': '0ms' } as React.CSSProperties}
             >
               {searched ? (
@@ -170,7 +173,8 @@ export function DiscoveryStage({
               className="stage-rise text-ink-muted max-w-[38rem] text-[15px] leading-[1.5] sm:text-[16px]"
               style={{ '--stage-delay': '40ms' } as React.CSSProperties}
             >
-              {PROMISE}
+              <span className="sm:hidden">{PROMISE_SHORT}</span>
+              <span className="hidden sm:inline">{PROMISE}</span>
             </p>
           </div>
 

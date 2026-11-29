@@ -219,3 +219,10 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Footer has no Contact link: the repo holds no contact address and one was not invented. About points to #how-it-works.
 - Pin provenance (`src/discovery/pin-provenance.ts`): a pin follows its flights source, not the page's weakest-wins value.
 - Stepper arrows are now minus and plus side by side, 44px each, instead of two stacked 16px chevrons.
+
+## 2026-11-29 Landing polish (Job 5 follow-up)
+- Phone fold: shorter promise on a phone (`PROMISE_SHORT`, the full sentence from `sm`), headline 30px, no top padding in the hero column, and Leaving/Back side by side in a bare date range (shared `DateRangeField`, so Explore's phone form is a row shorter too). Search button bottom edge at 390x844: 799 px before, 670 px after.
+- Cookie card: bottom-right from `xl` (1280), over the globe, because the form, button and quick starts are on the left; on a phone it is about 130 px tall (13px text) and the Search button ends 29 px above it. Equal-weight Decline and Accept unchanged. Below `xl` it stays bottom-left and can cover the quick starts of a first visit; the body already reserves `--consent-h` at the end of the page.
+- Focus: the search's borderless inputs (From/To chips input, travellers, dates) had no ring. Restored with an unlayered `.voyagr-search input:focus-visible` rule in globals.css (unlayered, so it beats `focus:outline-none`).
+- Open Graph: PNG, not SVG, because Facebook, LinkedIn, Slack and X do not render an SVG og:image. `scripts/generate-og.mjs` draws an SVG from the tokens and rasterises it with Playwright (already a dev dependency); output `public/og/landing.png`, 1200x630, no price on it.
+- Tests: none changed; all existing assertions still hold.

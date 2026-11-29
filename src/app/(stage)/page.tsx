@@ -76,8 +76,17 @@ export function generateMetadata(): Metadata {
       siteName: 'Voyagr',
       title: 'See where you can go, priced as a whole trip',
       description: DESCRIPTION,
+      images: [
+        {
+          url: '/og/landing.png',
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: 'Voyagr: see where you can go, priced as a whole trip',
+        },
+      ],
     },
-    twitter: { card: 'summary_large_image' },
+    twitter: { card: 'summary_large_image', images: ['/og/landing.png'] },
   };
 }
 

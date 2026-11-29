@@ -2565,6 +2565,18 @@
   min-height: 2.75rem;
 }
 
+/*
+ * A visible focus ring on the search's own fields. The fields are borderless and carry
+ * `focus:outline-none` so the group reads as one pane; the ring is put back here, outside every
+ * layer, so it wins over that utility. Keyboard focus only.
+ */
+.voyagr-search
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
 /* Name-only globe labels are 23px tall. The hit area grows to 44px; the look does not. */
 .voyagr-chip {
   position: relative;
