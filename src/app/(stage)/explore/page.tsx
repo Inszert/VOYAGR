@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Container, Icon, UpdatedAgo } from '@/components/ui';
 import { ExploreSearchForm } from '@/components/search/explore-search-form';
+import { DepartureLine, departureCodes } from '@/components/search/departure-line';
 import { LiveResults } from '@/components/search/live-search';
 import { ANYWHERE, isAnywhere, parsePartWeights, chosenTripLengthSummary } from '@/search/schema';
 import { DEFAULT_PART_WEIGHTS } from '@/core/trip/scoring';
@@ -587,6 +588,7 @@ export default async function ExplorePage({
                 Back to the airports in {stage.country.name}
               </a>
             ) : null}
+            <DepartureLine codes={departureCodes(values.origins)} airports={page.airports} />
             <LiveResults>
               <SearchResults
                 outcome={page.outcome}

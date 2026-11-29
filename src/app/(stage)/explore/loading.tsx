@@ -1,4 +1,6 @@
 import { Container, Skeleton } from '@/components/ui';
+import { LookupCountdown } from '@/components/search/lookup-countdown';
+import { STAGE_BUDGET_MS } from '@/discovery/load-stage';
 import { EXPLORE_SLOT_CLASS, StageSlot } from '@/components/discovery/stage-slot';
 
 /**
@@ -51,8 +53,8 @@ export default function ExploreLoading() {
 
       <div className="bg-stage text-stage-ink stage-scope">
         <Container size="wide" className="flex flex-col gap-6 pt-6 pb-16">
-          <div role="status" aria-label="Looking for trips" className="flex flex-col gap-6">
-            <span className="sr-only">Looking for trips</span>
+          <div className="flex flex-col gap-6">
+            <LookupCountdown budgetMs={STAGE_BUDGET_MS} />
 
             <Skeleton aria-hidden="true" className="h-16 w-full rounded-(--radius-card)" />
 

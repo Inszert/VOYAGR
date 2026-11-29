@@ -4,6 +4,7 @@ import { SearchFieldGroup } from '@/components/search/search-fields';
 import { MoreOptionsPanel } from '@/components/discovery/more-options-panel';
 import type { AirportSuggestion } from '@/search/destination-names';
 import type { LandingPreset } from '@/discovery/landing-presets';
+import { DepartureLine, departureCodes } from '@/components/search/departure-line';
 import { TrackedLink } from './tracked-link';
 import { JourneyChoice } from './journey-choice';
 
@@ -78,6 +79,8 @@ export function LandingSearch({
             multiPlace
           />
         </div>
+
+        <DepartureLine codes={departureCodes(form.value('origins'))} airports={airports} />
 
         <Button
           type="submit"
