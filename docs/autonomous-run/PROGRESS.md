@@ -284,3 +284,22 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - New worker job `flights.seed-home` (`src/jobs/seed-home-flights.ts`): origins KSC and BUD, the 28 launch places, August 2027 (departures 2027-08-01 to 2027-08-31, 7 nights, 1 traveller, EUR), 6 places per Kiwi call, one call per origin per batch, one row per real pair through `storeRealPairs`. Runs once at worker start, then every `FLIGHT_REFRESH_EVERY_HOURS`, only with `FLIGHT_REFRESH_ENABLED` (the switch of `flights.refresh-stale`). Spends the refresh budget; one warning line when it is spent.
 - Tests: `seed-home-flights.test.ts` (6), including the stored Popular loader returning more than 3 cards after a run.
+
+### From field stays KSC,BUD (2026-11-29)
+
+- Cause of the flip to Bratislava: `LandingMemory` read the old `voyagr.lastOrigins` from localStorage (an earlier search or default, here BTS) and re-opened the page with it a moment after the server drew KSC,BUD. It no longer reads the stored value; the field keeps KSC,BUD unless the visitor types or changes it. Tests: `landing-memory.test.tsx` (stored BTS does not replace KSC,BUD). The six recommendations-list tests already pass in the current tree.
+
+## RUN TO 100% (checklist; tick only after a verified run)
+- [x] Home: Popular right now before Recommended trips; Recommended cards use the same card design (d5f6372)
+- [x] Destination page: stored flights from Košice and Budapest, honest empty state (3a368c9)
+- [x] Seed job stores only trips with at most one stop per direction (2d07aa0)
+- [x] Default departure Košice and Budapest for every visitor; route default Budapest (pending push with the test fix)
+- [ ] From field keeps Košice and Budapest; no flip to BTS (agent running)
+- [ ] Clicking a city keeps its airport; no flip back to Anywhere (agent running)
+- [ ] Loading animation while flights are looked up, respects reduced motion (agent running)
+- [ ] What to do for a city or region; exclude or hide destinations by region (agent running)
+- [ ] Best options rows: clear single-colour icons, more info (not started)
+- [ ] Return airport defaults to the departure airport; option to return elsewhere; custom multi-leg trip (not started)
+- [ ] Popular right now shows more than two cards after the seed run (waiting on the seed run and the worker variables)
+- [ ] Production check: Explore, Popular right now, Anywhere, destination page on www.voyagrfind.com
+- [ ] Final: typecheck, lint, all unit tests green; blocked items written in HANDOFF.md
