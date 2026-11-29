@@ -4,6 +4,7 @@ import { toHomeCard } from '@/components/home/card-data';
 import { ImageCredits } from '@/components/home/image-credits';
 import { PopularNow } from '@/components/home/popular-now';
 import { toPopularNowCards } from '@/components/home/popular-now-data';
+import { loadStoredPopular } from '@/search/stored-popular';
 import {
   AllDestinations,
   Faq,
@@ -198,7 +199,7 @@ export default async function DiscoverPage({
    * two never disagree about the same place.
    */
   const tierByCode = new Map(stage.chips.map((chip) => [chip.destination, chip.tier]));
-  const popular = toPopularNowCards(
+  let popular = toPopularNowCards(
     railCards.map((card, index) => ({
       card: homeCards[index]!,
       total: card.point.cheapestTotal,
@@ -209,17 +210,47 @@ export default async function DiscoverPage({
     page.provenance,
     passengers,
   );
-  const tripLength = page.assumptions
-    ? page.assumptions.minNights === page.assumptions.maxNights
-      ? `${page.assumptions.minNights} nights`
-      : `${page.assumptions.minNights} to ${page.assumptions.maxNights} nights`
-    : 'Trip length varies';
   const compareHref = (code: string) =>
     `/explore?${new URLSearchParams({
       ...page.formDefaults,
       origins: recoOrigin,
       destinations: code,
     }).toString()}`;
+  let popularCompareHref = compareHref;
+  if (popular.length === 0) {
+    /*
+     * No discovery snapshot yet (only the worker writes one): the same stored rows the Explore
+     * pages leave behind, for the default origins. No rows, and the honest empty sentence stays.
+     */
+    const fromStorage = (
+      await withDeadlineOr(
+        loadStoredPopular(
+          getRepositories().kiwiOffers,
+          page.formDefaults,
+          localImages,
+          (code, origin) =>
+            `/explore?${new URLSearchParams({
+              ...page.formDefaults,
+              origins: origin,
+              destinations: code,
+            }).toString()}`,
+        ),
+        1500,
+        'stored popular',
+        null,
+      )
+    ).value;
+    if (fromStorage && fromStorage.inputs.length > 0) {
+      popular = toPopularNowCards(fromStorage.inputs, 'cached', passengers);
+      popularCompareHref = (code) =>
+        popular.find((p) => p.card.code === code)?.card.href ?? compareHref(code);
+    }
+  }
+  const tripLength = page.assumptions
+    ? page.assumptions.minNights === page.assumptions.maxNights
+      ? `${page.assumptions.minNights} nights`
+      : `${page.assumptions.minNights} to ${page.assumptions.maxNights} nights`
+    : 'Trip length varies';
 
   /*
    * Cheaper from a nearby airport: the static transfer estimates are always shown; a saving is
@@ -366,7 +397,7 @@ export default async function DiscoverPage({
         originName={originName}
         originCode={recoOrigin}
         tripLength={tripLength}
-        compareHref={compareHref}
+        compareHref={popularCompareHref}
       />
 
       <NearbyStrip

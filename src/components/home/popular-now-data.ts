@@ -23,6 +23,8 @@ export interface PopularNowInput {
   readonly stops: number | null;
   readonly excluded: readonly string[];
   readonly tier: ChipTier | null;
+  /** Where this price is from, when it is not the section's own origin. */
+  readonly origin?: { readonly code: string; readonly name: string };
 }
 
 export interface PopularNowCard {
@@ -34,6 +36,7 @@ export interface PopularNowCard {
   readonly excludedNote: string | null;
   readonly tier: ChipTier | null;
   readonly tierLabel: string | null;
+  readonly origin: { readonly code: string; readonly name: string } | null;
 }
 
 export const POPULAR_NOW_LIMIT = 6;
@@ -67,5 +70,6 @@ export function toPopularNowCards(
           : null,
       tier: input.tier,
       tierLabel: input.tier ? CHIP_TIER_LABEL[input.tier] : null,
+      origin: input.origin ?? null,
     }));
 }
