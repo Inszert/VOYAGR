@@ -118,6 +118,13 @@ const envSchema = z.object({
    * The calls the worker's background refresh may spend per UTC day, separately from the web's
    * budget. 0 stops the refresh spending any; the web's lookups are unaffected.
    */
+  /**
+   * The stale-flight refresh job (`flights.refresh-stale`). Unset means on in development and off
+   * everywhere else (test and production), so a deployment turns it on by choice.
+   */
+  FLIGHT_REFRESH_ENABLED: booleanish.optional(),
+  /** How often that job runs, in hours. */
+  FLIGHT_REFRESH_EVERY_HOURS: z.coerce.number().int().min(1).max(168).default(6),
   KIWI_REFRESH_DAILY_BUDGET: z.coerce.number().int().min(0).max(100000).default(60),
   /**
    * Offer the runtime API/MOCK switch.

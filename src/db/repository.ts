@@ -811,6 +811,8 @@ export interface KiwiOffersRepository {
   put(row: KiwiOffersRow): Promise<void>;
   /** Every row whose departure date is before `day` (the nightly cleanup reads these first). */
   listDepartingBefore(day: IsoDate): Promise<KiwiOffersRow[]>;
+  /** Every row whose fetch time (`observedAt`) is before `cutoff`, oldest first. */
+  listObservedBefore(cutoff: IsoDateTime): Promise<KiwiOffersRow[]>;
   /** Delete every row whose departure date is before `day`; the number deleted. */
   deleteDepartingBefore(day: IsoDate): Promise<number>;
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mergeAggregate, type RouteAggregate } from '@/core/cleanup/prune';
-import type { IsoDate } from '@/core/trip/types';
+import type { IsoDate, IsoDateTime } from '@/core/trip/types';
 import type {
   AlertPreferencesInput,
   AlertPreferencesRecord,
@@ -1159,6 +1159,14 @@ class MemoryKiwiOffersRepository implements KiwiOffersRepository {
   async listDepartingBefore(day: IsoDate): Promise<KiwiOffersRow[]> {
     return [...this.rows.values()]
       .filter((row) => row.departureDate < day)
+      .map((row) => structuredClone(row));
+  }
+
+  async listObservedBefore(cutoff: IsoDateTime): Promise<KiwiOffersRow[]> {
+    const limit = Date.parse(cutoff);
+    return [...this.rows.values()]
+      .filter((row) => Date.parse(row.observedAt) < limit)
+      .sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt))
       .map((row) => structuredClone(row));
   }
 

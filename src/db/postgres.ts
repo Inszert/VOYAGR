@@ -2147,6 +2147,19 @@ class PostgresKiwiOffersRepository implements KiwiOffersRepository {
     return rows.map(kiwiRowFromDb);
   }
 
+  async listObservedBefore(cutoff: IsoDateTime): Promise<KiwiOffersRow[]> {
+    const rows = await query<KiwiOffersDbRow>(
+      `SELECT origin, destination, to_char(departure_date, 'YYYY-MM-DD') AS departure_date,
+              to_char(return_date, 'YYYY-MM-DD') AS return_date, adults, currency,
+              schema_version, offers, observed_at
+         FROM kiwi_offers
+        WHERE observed_at < $1::timestamptz
+        ORDER BY observed_at ASC`,
+      [cutoff],
+    );
+    return rows.map(kiwiRowFromDb);
+  }
+
   async deleteDepartingBefore(day: IsoDate): Promise<number> {
     const rows = await query<{ deleted: string | number }>(
       `WITH gone AS (DELETE FROM kiwi_offers WHERE departure_date < $1::date RETURNING 1)

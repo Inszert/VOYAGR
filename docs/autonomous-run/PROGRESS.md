@@ -259,3 +259,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - Explicit searches (page search, best options) read stored offers only up to 1 hour old, else one live lookup for those exact dates; on failure the stored offer is returned flagged with "checked N h ago, live check did not finish". Background and Popular right now keep 12 h. Pure choice `storedOfferChoice` in `src/core/freshness.ts`. See DECISIONS.md.
 - Tests: freshness (3), read path (5), best options loader (4). Not checked in a browser; the Explore page wording for `coverage.fallbackNote` is not wired (components off limits).
+
+### Stale flight refresh job (2026-11-29)
+
+- `flights.refresh-stale` re-fetches stored home-route rows older than 24 h, oldest first, within the refresh budget and a 20-minute run limit; scheduled every 6 h (FLIGHT_REFRESH_EVERY_HOURS) with jitter; FLIGHT_REFRESH_ENABLED default on in development, off in production. See DECISIONS.md.
+- Tests: `src/jobs/refresh-stale-flights.test.ts` (7). tsc 0, eslint 0, vitest src/worker cache providers db jobs: 63 files, 798 passed.

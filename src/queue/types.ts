@@ -24,6 +24,8 @@ export const JOB_NAMES = [
   'liteapi.snapshot.refresh',
   /** Refresh one LiteAPI origin, destination and date window of flights into our own snapshot. */
   'liteapi.flights.refresh',
+  /** Re-fetch stored home-route flight rows older than 24 hours, oldest first, within the refresh budget. */
+  'flights.refresh-stale',
   /** Delete stored offers that departed before today, keeping route-and-month aggregates. */
   'cleanup.nightly',
 ] as const;
@@ -49,6 +51,8 @@ export interface JobPayloads {
     departureDate: string;
     returnDate: string;
   };
+  /** `round` is the schedule window the run belongs to; it is only a dedupe label. */
+  'flights.refresh-stale': { round: string };
   /** `day` is today in UTC, set by the scheduler: the job never reads the clock for it. */
   'cleanup.nightly': { day: string };
 }

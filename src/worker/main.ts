@@ -13,6 +13,16 @@ import {
   startNightlyCleanupScheduler,
   type NightlyCleanupScheduler,
 } from '@/jobs/nightly-cleanup';
+import {
+  createRefreshStaleFlightsHandler,
+  flightRefreshEnabled,
+  REFRESH_STALE_FLIGHTS_JOB,
+  startRefreshStaleScheduler,
+  type RefreshStaleScheduler,
+} from '@/jobs/refresh-stale-flights';
+import { getCacheStore } from '@/cache';
+import { createKiwiMcpFlightProvider } from '@/providers/flights/kiwi-mcp';
+import { KiwiReadPath } from '@/providers/flights/kiwi-read-path';
 import { createRefreshHandler } from '@/watches/refresh';
 import { getEmailProvider } from '@/email/registry';
 import { createDeliveryHandler } from '@/notifications/deliver';
@@ -42,6 +52,8 @@ export interface WorkerHandle {
   /** Null unless `LITEAPI_SNAPSHOT_ENABLED` is on and a key is set. */
   readonly liteapiSnapshot: SnapshotScheduler | null;
   readonly nightlyCleanup: NightlyCleanupScheduler;
+  /** Null unless the stale flight refresh is switched on (FLIGHT_REFRESH_ENABLED). */
+  readonly staleFlights: RefreshStaleScheduler | null;
   stop(): Promise<void>;
 }
 
@@ -80,6 +92,25 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
       createFlightsRefreshHandler({ repositories, env: getEnv() }),
     );
   }
+
+  // The stale flight refresh builds its Kiwi client on the first run, so a worker with the job off
+  // (or one with nothing stale) opens none. The handler is always registered; only the scheduler
+  // is conditional.
+  let staleFlightsProvider: ReturnType<typeof createKiwiMcpFlightProvider> | null = null;
+  queue.register(
+    REFRESH_STALE_FLIGHTS_JOB,
+    createRefreshStaleFlightsHandler({
+      repositories,
+      readPath: () => {
+        staleFlightsProvider ??= createKiwiMcpFlightProvider();
+        return new KiwiReadPath({
+          provider: staleFlightsProvider,
+          cache: getCacheStore(),
+          repository: repositories.kiwiOffers,
+        });
+      },
+    }),
+  );
 
   await queue.start();
 
@@ -127,6 +158,15 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
   // Once a day at a fixed UTC hour; touches only our own database, never a provider.
   const nightlyCleanup = startNightlyCleanupScheduler(queue, { hourUtc: env.CLEANUP_UTC_HOUR });
 
+  let staleFlights: RefreshStaleScheduler | null = null;
+  if (flightRefreshEnabled(env.FLIGHT_REFRESH_ENABLED, env.NODE_ENV)) {
+    staleFlights = startRefreshStaleScheduler(queue, {
+      everyHours: env.FLIGHT_REFRESH_EVERY_HOURS,
+    });
+  } else {
+    log.info('stale flight refresh is off (FLIGHT_REFRESH_ENABLED)');
+  }
+
   if (!getEnv().REDIS_URL) {
     // Without Redis the worker fills its own memory and no page ever sees it.
     log.warn('REDIS_URL is not set: cache refreshes are not shared with the web server.');
@@ -140,13 +180,16 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
     maintenance,
     liteapiSnapshot,
     nightlyCleanup,
+    staleFlights,
     async stop() {
+      staleFlights?.stop();
       scheduler.stop();
       liteapiSnapshot?.stop();
       nightlyCleanup.stop();
       cacheRefresh.stop();
       maintenance.stop();
       await queue.stop();
+      await staleFlightsProvider?.close().catch(() => undefined);
       log.info('worker stopped');
     },
   };

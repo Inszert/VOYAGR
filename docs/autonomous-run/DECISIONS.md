@@ -320,3 +320,11 @@ The six home airports are KSC (Kosice), BUD (Budapest), BTS (Bratislava), VIE (V
 ## Next phase, not built: a saved search profile (2026-11-29, owner idea)
 
 The visitor saves example searches, for example from BUD, KSC, VIE, BTS to anywhere, May to September, trip length 5 days plus or minus 3, or 10 days plus or minus 3. The app runs them in the background (home-airport origins only, inside the daily refresh budget) and keeps the cheapest result per profile, shown with its age and the stored or live mark. Open questions for the build: the number of profiles per visitor, how often each runs, how a plus-or-minus range turns into exact date pairs (each lookup stays one exact pair), and which budget it spends.
+
+## Stale flight refresh job (2026-11-29, owner request)
+
+- Job `flights.refresh-stale` (`src/jobs/refresh-stale-flights.ts`, registered in `src/worker/main.ts`). One run lists the stored home-route flight rows whose stored fetch time (`observedAt`) is older than 24 hours, oldest first, and re-fetches each through `KiwiReadPath` with the row's exact dates, inside `runAsRefresh` so it spends `KIWI_REFRESH_DAILY_BUDGET` and goes through the MCP client's one-call-a-second pacing. One lookup per row per run; the list is read once at the start, so rows that turn stale during the run wait for the next run. Rows whose departure already passed are skipped (the nightly cleanup owns them).
+- Stops when the list is empty (one log line), the refresh budget is spent (one warning naming `mcp.refresh`, the calls used and the reset time), or 20 minutes have passed. It runs only in the worker; no page triggers it.
+- Schedule: every `FLIGHT_REFRESH_EVERY_HOURS` (default 6), first run after a random delay of up to a tenth of the interval so restarts do not stack; the dedupe key is the window.
+- Switch: `FLIGHT_REFRESH_ENABLED`. Unset means on in development and off in production and test; setting it true turns it on in production. `DISCOVERY_REFRESH_ENABLED` is unchanged and separate.
+- New repository method `KiwiOffersRepository.listObservedBefore(cutoff)` (memory, Postgres, local file, home-route guard). Read only; nothing is deleted.

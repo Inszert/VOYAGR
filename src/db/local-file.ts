@@ -161,6 +161,7 @@ export function withLocalFile(
     kiwiOffers: {
       get: (key) => inner.kiwiOffers.get(key),
       listDepartingBefore: (day) => inner.kiwiOffers.listDepartingBefore(day),
+      listObservedBefore: (cutoff) => inner.kiwiOffers.listObservedBefore(cutoff),
       // The nightly cleanup deletes from memory; the file keeps what was fetched.
       deleteDepartingBefore: (day) => inner.kiwiOffers.deleteDepartingBefore(day),
       put: async (row) => {
