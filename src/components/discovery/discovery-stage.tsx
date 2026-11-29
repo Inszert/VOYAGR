@@ -154,7 +154,7 @@ export function DiscoveryStage({
 
         <Container
           size="wide"
-          className="pointer-events-none relative z-10 flex flex-col gap-3 pt-0 pb-10 sm:gap-4 sm:pt-6 lg:pb-14"
+          className="pointer-events-none relative z-10 flex flex-col gap-3 pt-0 pb-20 sm:gap-4 sm:pt-6 lg:pb-14"
         >
           <div
             data-globe-overlay

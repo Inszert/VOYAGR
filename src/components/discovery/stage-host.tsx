@@ -410,6 +410,7 @@ export function StageHost() {
           {...stageData}
           seasonPreviewDate={seasonPreviewDate}
           variant={variant}
+          controlsHost={variant === 'stage' ? slot : null}
           className={ROOT_CLASS[variant]}
           onRouteSelect={selectRoute}
         />

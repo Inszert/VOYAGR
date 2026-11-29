@@ -229,6 +229,16 @@ export interface GlobeStageProps {
    * viewport rather than to the box (`heroDiameter`).
    */
   variant?: 'hero' | 'explorer' | 'stage';
+  /**
+   * Where the globe's own buttons (recentre, zoom, Globe or Map) are drawn, when not in its box.
+   *
+   * On the front page the planet's box is a window behind the hero (a phone's is a fixed
+   * 118vw square placed at 38% of the screen) and the hero's own content, the search, is in
+   * front of all of it, so a button placed in the box is present in the page and under the form
+   * where nobody can press it. The buttons are drawn in the hero instead, in the strip it keeps
+   * free for them. The explorer's box is the column itself and needs no such thing.
+   */
+  controlsHost?: HTMLElement | null;
   className?: string;
   /**
    * A click on a route's arc. Only ever a click: the globe makes no call of its own, and a
@@ -569,6 +579,7 @@ export function GlobeStage({
   selectedCountry,
   navigation,
   variant = 'hero',
+  controlsHost = null,
   className,
   onRouteSelect,
 }: GlobeStageProps) {
@@ -598,6 +609,9 @@ export function GlobeStage({
   /** Which projection the camera is in, readable from the creation effect. */
   const projectionRef = React.useRef<'globe' | 'mercator'>('globe');
   const stage = variant === 'stage';
+  /** The buttons are drawn in the hero, not in the globe's box. */
+  const hosted = controlsHost !== null;
+  const place = (node: React.ReactNode) => (controlsHost ? createPortal(node, controlsHost) : node);
   /** Re-runs the label pass. Assigned once the map exists. */
   const layoutRef = React.useRef<() => void>(() => {});
   /** Re-measures where labels may sit and what covers the globe. Resize only. */
@@ -3493,55 +3507,80 @@ export function GlobeStage({
       ) : null}
 
       {/* Zoom and recentre. Ordinary buttons, outside the canvas. */}
-      {status === 'ready' ? (
-        <>
-          <div
-            role="group"
-            aria-label="Globe controls"
-            data-globe-overlay
-            // On a phone the controls ride the middle of the globe's own box, not its top edge, so
-            // they are never under the sticky header however the page is scrolled.
-            className="stage-scope absolute top-4 right-4 z-[5] flex flex-col gap-2 max-sm:top-1/2 max-sm:right-2 max-sm:-translate-y-1/2"
-          >
-            {selectedCountry ? (
-              <a href={clearHref} title="Show the whole world" className={controlClass}>
-                <Icon name="locate" size={1.05} />
-                <span className="sr-only">Show the whole world</span>
-              </a>
-            ) : (
-              <button type="button" onClick={recentre} title="Recentre" className={controlClass}>
-                <Icon name="locate" size={1.05} />
-                <span className="sr-only">Recentre the globe</span>
-              </button>
-            )}
+      {status === 'ready' && (!stage || hosted)
+        ? place(
+            <>
+              <div
+                role="group"
+                aria-label="Globe controls"
+                data-globe-overlay
+                // On the explorer the box is the column and the planet is at the bottom of it on a
+                // phone (the search form is stacked over the rest), so the buttons ride beside the
+                // planet there, not in the middle of the box where the form is. On the front page they
+                // are drawn in the hero (see `controlsHost`): a column under the header on a wide
+                // screen, a row in the strip the hero keeps free under its content below 1024px.
+                className={cn(
+                  'stage-scope absolute flex gap-2',
+                  hosted
+                    ? 'pointer-events-auto top-[calc(var(--hero-top,0px)+72px+1rem)] right-4 z-[11] flex-col max-lg:top-auto max-lg:right-auto max-lg:bottom-3 max-lg:left-3 max-lg:flex-row'
+                    : 'top-4 right-4 z-[5] flex-col max-sm:top-auto max-sm:right-2 max-sm:bottom-[4.25rem]',
+                )}
+              >
+                {selectedCountry ? (
+                  <a href={clearHref} title="Show the whole world" className={controlClass}>
+                    <Icon name="locate" size={1.05} />
+                    <span className="sr-only">Show the whole world</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={recentre}
+                    title="Recentre"
+                    className={controlClass}
+                  >
+                    <Icon name="locate" size={1.05} />
+                    <span className="sr-only">Recentre the globe</span>
+                  </button>
+                )}
 
-            {/*
+                {/*
               The two zooms are one control with a rule between them, the way
               a zoom control on a map has always been. Two separate panes
               read as two unrelated buttons that happen to be adjacent.
             */}
-            <div className="voyagr-panel flex flex-col overflow-hidden rounded-(--radius-control)">
-              <button
-                type="button"
-                onClick={() => zoom(0.8)}
-                className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
-              >
-                <Icon name="plus" size={1.05} />
-                <span className="sr-only">Zoom in</span>
-              </button>
-              <span aria-hidden="true" className="mx-2 h-px bg-white/15" />
-              <button
-                type="button"
-                onClick={() => zoom(-0.8)}
-                className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
-              >
-                <Icon name="minus" size={1.05} />
-                <span className="sr-only">Zoom out</span>
-              </button>
-            </div>
-          </div>
+                <div
+                  className={cn(
+                    'voyagr-panel flex flex-col overflow-hidden rounded-(--radius-control)',
+                    hosted && 'max-lg:flex-row',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => zoom(0.8)}
+                    className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
+                  >
+                    <Icon name="plus" size={1.05} />
+                    <span className="sr-only">Zoom in</span>
+                  </button>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mx-2 h-px bg-white/15',
+                      hosted && 'max-lg:mx-0 max-lg:my-2 max-lg:h-auto max-lg:w-px',
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => zoom(-0.8)}
+                    className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
+                  >
+                    <Icon name="minus" size={1.05} />
+                    <span className="sr-only">Zoom out</span>
+                  </button>
+                </div>
+              </div>
 
-          {/*
+              {/*
             Globe or flat map.
 
             A real change of projection, not a change of skin: the same
@@ -3550,41 +3589,46 @@ export function GlobeStage({
             two places at the same latitude, and somebody reading a map
             should not have to choose between the two once and for ever.
           */}
-          <div
-            role="group"
-            aria-label="Projection"
-            data-globe-overlay
-            className={cn(
-              'voyagr-panel stage-scope absolute right-4 z-[5] flex gap-1 rounded-(--radius-pill) p-1',
-              // The box runs below the hero on a wide screen, so the corner is
-              // measured from the hero's edge, not the box's. Below that the search bar
-              // is pinned to the bottom of the hero, full width, and the switch would sit
-              // underneath it where nothing can reach it: so it rides above the bar.
-              stage ? 'bottom-[6.5rem] lg:bottom-[calc(8%+1.5rem)]' : 'bottom-4',
-            )}
-          >
-            {(
-              [
-                ['globe', 'Globe'],
-                ['mercator', 'Map'],
-              ] as const
-            ).map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                aria-pressed={projection === kind}
-                onClick={() => setProjection(kind)}
+              <div
+                role="group"
+                aria-label="Projection"
+                data-globe-overlay
                 className={cn(
-                  'ease-standard duration-quick rounded-(--radius-pill) px-3.5 py-1.5 text-xs font-semibold transition-colors min-h-11 min-w-11',
-                  projection === kind ? 'voyagr-cta' : 'text-stage-ink-muted hover:text-stage-ink',
+                  'voyagr-panel stage-scope absolute right-4 flex gap-1 rounded-(--radius-pill) p-1',
+                  // In the hero (see `controlsHost`): on a wide screen the switch hangs under the zoom
+                  // controls, same column; below 1024px it sits in the strip the hero keeps free under
+                  // its content (`pb-20` on its container), beside the controls. In the explorer's
+                  // box it is the box's bottom corner.
+                  hosted
+                    ? 'pointer-events-auto bottom-3 z-[11] lg:top-[calc(var(--hero-top,0px)+72px+10.5rem+1rem)] lg:bottom-auto'
+                    : 'bottom-4 z-[5]',
                 )}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
+                {(
+                  [
+                    ['globe', 'Globe'],
+                    ['mercator', 'Map'],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={projection === kind}
+                    onClick={() => setProjection(kind)}
+                    className={cn(
+                      'ease-standard duration-quick min-h-11 min-w-11 rounded-(--radius-pill) px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                      projection === kind
+                        ? 'voyagr-cta'
+                        : 'text-stage-ink-muted hover:text-stage-ink',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>,
+          )
+        : null}
 
       {/*
         The chips. React renders each one into the element MapLibre moves
