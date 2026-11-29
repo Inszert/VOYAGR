@@ -17,6 +17,9 @@ export const DEFAULT_TRIP_LENGTH_DAYS = 7;
 /** How wide the flexible window is, from the earliest departure to the latest return. */
 export const DEFAULT_WINDOW_DAYS = 30;
 
+const OWNER_DEFAULT_START = '2027-08-01';
+const OWNER_DEFAULT_END = '2027-08-31';
+
 export function searchFormDefaults(today: IsoDate): Readonly<Record<string, string>> {
   if (!isIsoDate(today)) {
     // Fail loudly: silently falling back to a fixed date is exactly the defect
@@ -24,7 +27,9 @@ export function searchFormDefaults(today: IsoDate): Readonly<Record<string, stri
     throw new RangeError('searchFormDefaults() needs today as a YYYY-MM-DD date.');
   }
 
-  const departure = addDays(today, DEFAULT_DEPARTURE_OFFSET_DAYS);
+  // Owner decision, until changed: the whole of August 2027, not a date relative to today.
+  const departure = OWNER_DEFAULT_START;
+  const windowEnd = OWNER_DEFAULT_END;
 
   return {
     origins: 'KSC,BUD',
@@ -33,7 +38,7 @@ export function searchFormDefaults(today: IsoDate): Readonly<Record<string, stri
     departureDate: departure,
     returnDate: addDays(departure, DEFAULT_TRIP_LENGTH_DAYS),
     earliestDeparture: departure,
-    latestReturn: addDays(departure, DEFAULT_WINDOW_DAYS),
+    latestReturn: windowEnd,
     // The trip length is not set: there is no `tripLength` default, so the control has
     // nothing chosen and applies no limit. The nights are the whole range the control
     // can name (1 to 30), so they limit nothing until the visitor sets a length.

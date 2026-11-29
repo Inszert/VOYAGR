@@ -352,6 +352,11 @@ export class KiwiMcpFlightProvider implements FlightProvider {
   private readonly client: McpClient;
   private readonly now: () => Date;
 
+  /** True when a calendar date is before today, by the adapter's own clock (UTC date). */
+  private isPast(date: string): boolean {
+    return date < this.now().toISOString().slice(0, 10);
+  }
+
   constructor(options: KiwiMcpOptions = {}) {
     this.now = options.now ?? (() => new Date());
     this.client =
@@ -382,6 +387,11 @@ export class KiwiMcpFlightProvider implements FlightProvider {
       return err(
         new AppError('VALIDATION_ERROR', 'A flight search needs an origin and a destination.'),
       );
+    }
+    // Kiwi refuses dates in the past. Do not spend a call on them: an empty page, said once.
+    if (this.isPast(query.departureDate)) {
+      log.warn({ departureDate: query.departureDate }, 'skipped a search for a past date');
+      return ok({ items: [], nextCursor: null });
     }
 
     const result = await this.search(

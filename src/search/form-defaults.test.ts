@@ -3,30 +3,20 @@ import { daysBetween, isAfter } from '@/core/dates';
 import { searchFormDefaults } from './form-defaults';
 
 describe('searchFormDefaults', () => {
-  it('puts every default date in the future of the injected today', () => {
-    const today = '2026-11-15';
-    const d = searchFormDefaults(today);
-
-    expect(d.departureDate).toBe('2026-11-29');
-    expect(d.returnDate).toBe('2026-12-06');
-    for (const key of ['departureDate', 'returnDate', 'earliestDeparture', 'latestReturn']) {
-      expect(isAfter(d[key]!, today)).toBe(true);
+  // Owner decision, until changed: the whole of August 2027 (see form-defaults.ts).
+  it('defaults to the whole of August 2027, whatever today is', () => {
+    for (const today of ['2026-11-15', '2027-02-20']) {
+      const d = searchFormDefaults(today);
+      expect(d.departureDate).toBe('2027-08-01');
+      expect(d.earliestDeparture).toBe('2027-08-01');
+      expect(d.latestReturn).toBe('2027-08-31');
     }
   });
 
   it('keeps the trip and the window internally consistent', () => {
-    const d = searchFormDefaults('2027-02-20');
-
+    const d = searchFormDefaults('2026-11-15');
     expect(daysBetween(d.departureDate!, d.returnDate!)).toBe(7);
     expect(isAfter(d.latestReturn!, d.returnDate!)).toBe(true);
-    // Crosses a month end and a leap-free February without drifting.
-    expect(d.departureDate).toBe('2027-03-06');
-  });
-
-  it('moves with the clock instead of fixing a date', () => {
-    expect(searchFormDefaults('2026-01-01').departureDate).not.toBe(
-      searchFormDefaults('2026-06-01').departureDate,
-    );
   });
 
   it('keeps the non-date defaults', () => {

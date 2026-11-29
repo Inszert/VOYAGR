@@ -105,16 +105,18 @@ describe('a failed Kiwi answer says what happened in the line itself', () => {
 
     const unusable = lines.filter((l) => l.msg.startsWith('kiwi answer unusable'));
     expect(unusable.map((l) => l.msg)).toEqual([
-      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 1 of 2, asking again)',
-      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 2 of 2, giving up)',
+      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 1 of 4, asking again)',
+      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 2 of 4, asking again)',
+      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 3 of 4, asking again)',
+      'kiwi answer unusable: server said something went wrong (no itineraries) (attempt 4 of 4, giving up)',
     ]);
-    expect(unusable[1]!.fields).toMatchObject({
+    expect(unusable[3]!.fields).toMatchObject({
       reason: 'server_error',
       detail: 'Something went wrong.',
-      attempt: 2,
+      attempt: 4,
       bytes: SOMETHING_WENT_WRONG.length,
     });
-    expect(String(unusable[1]!.fields['snippet'])).toBe(SOMETHING_WENT_WRONG.slice(0, 200));
+    expect(String(unusable[3]!.fields['snippet'])).toBe(SOMETHING_WENT_WRONG.slice(0, 200));
   });
 
   it('a wrong shape names the schema field; not-JSON says so with its size', () => {
@@ -243,7 +245,7 @@ describe('a failed answer serves the stored offer with its age', () => {
       currency: 'EUR',
     });
 
-    expect(transport.calls()).toBe(2);
+    expect(transport.calls()).toBe(4);
     expect(result.status).toBe('stale');
     expect(result.offers).toEqual(offers);
     expect(result.observedAt).toBe(observedAt);
