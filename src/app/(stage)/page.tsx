@@ -337,6 +337,7 @@ export default async function DiscoverPage({
         airports={page.airports}
         presets={presets}
         serverOrigin={recoOrigin}
+        hasSavedOrigin={Boolean(page.defaults.origins)}
         searched={false}
         action="/explore"
       />

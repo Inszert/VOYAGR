@@ -62,6 +62,8 @@ export interface DiscoveryStageProps {
   presets: readonly LandingPreset[];
   /** The origin the server drew into the form, so the browser can tell whether to change it. */
   serverOrigin: string;
+  /** True when that origin is the home airport the visitor saved, so it is not a blank to guess at. */
+  hasSavedOrigin: boolean;
   /** True when the stage sits above results, so the copy can be shorter. */
   searched: boolean;
   action: '/' | '/explore';
@@ -89,6 +91,7 @@ export function DiscoveryStage({
   airports,
   presets,
   serverOrigin,
+  hasSavedOrigin,
   searched,
 }: DiscoveryStageProps) {
   return (
@@ -137,7 +140,11 @@ export function DiscoveryStage({
 
         {/* The planet is not here: one globe lives above this page and the explorer. See `stage-host.tsx`. */}
         <StageSync data={globe} />
-        <LandingMemory serverOrigin={serverOrigin} hasOriginInUrl={Boolean(values.origins)} />
+        <LandingMemory
+          serverOrigin={serverOrigin}
+          hasOriginInUrl={Boolean(values.origins)}
+          hasSavedOrigin={hasSavedOrigin}
+        />
 
         {/* Dark behind the words wherever the planet comes under them: a scrim, not a panel. */}
         <div

@@ -8,7 +8,8 @@ import { guessOrigin, ORIGINS_STORAGE_KEY, parseStoredOrigins } from '@/discover
 /**
  * Starts From at a sensible place, and remembers the last one.
  *
- * Renders nothing. Once, after the page is interactive, and only when the address names no origin:
+ * Renders nothing. Once, after the page is interactive, and only when neither the address nor the
+ * visitor's saved home airport names an origin:
  * the last origins this browser searched from (localStorage `voyagr.lastOrigins`, a comma list of
  * airport codes, nothing else) or, failing that, a coarse guess from the time zone (see
  * `guessOrigin`: no location prompt, no request). If that differs from what the server drew, the
@@ -20,14 +21,18 @@ import { guessOrigin, ORIGINS_STORAGE_KEY, parseStoredOrigins } from '@/discover
 export function LandingMemory({
   serverOrigin,
   hasOriginInUrl,
+  hasSavedOrigin,
 }: {
   serverOrigin: string;
   hasOriginInUrl: boolean;
+  /** The server drew the home airport the visitor saved in their account: theirs, not a guess. */
+  hasSavedOrigin: boolean;
 }) {
   const router = useRouter();
 
   React.useEffect(() => {
-    if (hasOriginInUrl) return;
+    // Neither the address nor a saved home airport is a blank to be filled with a guess.
+    if (hasOriginInUrl || hasSavedOrigin) return;
     let stored: string[] = [];
     try {
       stored = parseStoredOrigins(window.localStorage.getItem(ORIGINS_STORAGE_KEY));
@@ -46,7 +51,7 @@ export function LandingMemory({
         scroll: false,
       });
     }
-  }, [hasOriginInUrl, serverOrigin, router]);
+  }, [hasOriginInUrl, hasSavedOrigin, serverOrigin, router]);
 
   React.useEffect(() => {
     const form = document.querySelector<HTMLFormElement>('form[data-landing-search]');
