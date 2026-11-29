@@ -79,6 +79,7 @@ import {
   changedPins,
   heroDiameter,
   PHONE_MAX_WIDTH,
+  pointOnSphere,
   STAGE_FRAME_EVENT,
   WIDE_MIN_WIDTH,
   spinFactor,
@@ -945,7 +946,22 @@ export function GlobeStage({
          * the finer one does not carry - so they are read from the index the
          * page already has rather than from the feature.
          */
+        /*
+         * Over the planet, not merely over a point MapLibre can unproject.
+         * Beside the sphere the globe still maps a pixel to some country, so
+         * the silhouette is checked here, in the handler, and nothing else.
+         */
+        const overPlanet = (event: MapLayerMouseEvent) =>
+          pointOnSphere(
+            event.point,
+            projectionRef.current === 'globe' ? readSphere(map, true) : null,
+          );
+
         const onCountryHover = (event: MapLayerMouseEvent) => {
+          if (!overPlanet(event)) {
+            onCountryLeave();
+            return;
+          }
           const feature = event.features?.[0];
           if (!feature) return;
 
@@ -974,6 +990,7 @@ export function GlobeStage({
         };
 
         const onCountryClick = (event: MapLayerMouseEvent) => {
+          if (!overPlanet(event)) return;
           const feature = event.features?.[0];
           if (!feature) return;
 

@@ -264,6 +264,23 @@ export const GLOBE_RELEASE_EVENT = 'voyagr:globe-release';
 export const STAGE_FRAME_EVENT = 'voyagr:stage-frame';
 
 /**
+ * Whether a screen point is on the painted planet.
+ *
+ * MapLibre's globe still unprojects a point in the dark space round the
+ * sphere to some longitude and latitude, and the country layer answers with
+ * whatever lives there - a click beside Europe selected Brazil. A point
+ * outside the silhouette is over no country. With no sphere to measure (the
+ * flat map, or a failed measurement) the whole canvas is the map's.
+ */
+export function pointOnSphere(
+  pointer: { readonly x: number; readonly y: number },
+  sphere: { readonly x: number; readonly y: number; readonly diameter: number } | null,
+): boolean {
+  if (!sphere || !(sphere.diameter > 0)) return true;
+  return Math.hypot(pointer.x - sphere.x, pointer.y - sphere.y) <= sphere.diameter / 2;
+}
+
+/**
  * Who a turn of the scroll wheel belongs to: the globe, or the page.
  *
  * The wheel zooms the globe, but only where the pointer is on the planet.

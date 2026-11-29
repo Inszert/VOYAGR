@@ -15,6 +15,7 @@ import {
   labelFlips,
   labelShown,
   labelLimit,
+  pointOnSphere,
   arcTargetOpacity,
   spinFactor,
   wheelOwner,
@@ -215,5 +216,24 @@ describe('wheelOwner', () => {
     expect(
       wheelOwner({ ...base, sphere: { x: 0, y: 0, diameter: 0 }, pointer: { x: 20, y: 20 } }),
     ).toBe('globe');
+  });
+});
+
+describe('pointOnSphere', () => {
+  // The Explore globe at 1440 wide, measured off the page.
+  const sphere = { x: 980, y: 415, diameter: 554 };
+
+  it('is no country in the dark space beside the planet (the click that selected Brazil)', () => {
+    expect(pointOnSphere({ x: 620, y: 415 }, sphere)).toBe(false);
+    expect(pointOnSphere({ x: 980, y: 55 }, sphere)).toBe(false);
+  });
+
+  it('keeps a point over Ukraine on the planet', () => {
+    expect(pointOnSphere({ x: 1000, y: 300 }, sphere)).toBe(true);
+  });
+
+  it('counts the limb as the planet and hands the whole canvas over with no sphere', () => {
+    expect(pointOnSphere({ x: 980 + 277, y: 415 }, sphere)).toBe(true);
+    expect(pointOnSphere({ x: 5, y: 5 }, null)).toBe(true);
   });
 });

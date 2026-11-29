@@ -274,3 +274,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 ### Connections to 3 stops, cheapest countries for Anywhere (2026-11-29)
 
 - Up to 3 connections (`max_sector_stopovers: 3`, filtered again in core); sort price, stops, date. New pure `cheapestByCountry` and `src/search/country-prices.ts` (stored from the snapshot, live within 6 calls). `StagePage.countryPrices` is data only; the UI does not render it yet. See DECISIONS.md.
+
+### Click beside the globe no longer selects a country (2026-11-29)
+
+- Cause: MapLibre's globe still maps a pixel in the dark space round the sphere to a country (a click left of Europe selected Brazil). Fix: `pointOnSphere` (`globe-motion.ts`) gates the country click and hover handlers in `globe-stage.tsx` on the measured silhouette; camera, data and rendering loop untouched.
+- Browser (Explore, 1440): before, 4 of 36 outside points selected BRA/RUS/CAN; after, 0, and a point over Ukraine still selects UKR. Tests: `globe-motion.test.ts` (3 new); tsc 0, eslint 0, vitest src/components/discovery 143 passed.
