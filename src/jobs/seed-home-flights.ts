@@ -13,7 +13,15 @@ import type { McpClient } from '@/providers/mcp/client';
 import { runAsRefresh } from '@/providers/mcp/purpose';
 import { storeRealPairs } from '@/search/best-options-loader';
 import type { Job, JobHandler, QueueDriver } from '@/queue/types';
-import { MAX_CONNECTIONS } from '@/core/best-options';
+/** The seed stores trips a traveller can make with one transfer at most. */
+const SEED_MAX_STOPS = 1;
+
+/** Stops in the longer direction: a leg of n segments has n - 1 stops. */
+function stopsOf(offer: FlightOffer): number {
+  const out = offer.outbound.segments.length - 1;
+  const back = offer.inbound ? offer.inbound.segments.length - 1 : 0;
+  return Math.max(out, back);
+}
 
 /**
  * `flights.seed-home`: fills stored prices for the launch destinations so the home page's
@@ -126,7 +134,7 @@ export async function runSeedHomeFlights(deps: SeedHomeDeps): Promise<SeedHomeRe
         nights_in_dst_from: window.nights,
         nights_in_dst_to: window.nights,
         one_for_city: true,
-        max_sector_stopovers: MAX_CONNECTIONS,
+        max_sector_stopovers: SEED_MAX_STOPS,
         adults: window.passengers,
         currency,
         sort: 'price',
@@ -153,7 +161,8 @@ export async function runSeedHomeFlights(deps: SeedHomeDeps): Promise<SeedHomeRe
           mapReturnItinerary,
         );
         if (!('failed' in parsed)) {
-          items = [...parsed.items];
+          // Only trips with at most SEED_MAX_STOPS stops per direction are stored (the owner: one transfer).
+          items = parsed.items.filter((offer) => stopsOf(offer) <= SEED_MAX_STOPS);
           stored += await storeRealPairs(
             deps.repositories.kiwiOffers,
             items,
