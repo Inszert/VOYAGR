@@ -493,6 +493,11 @@ export default async function ExplorePage({
                   errors={page.errors}
                   airportCodes={airportCodes}
                   defaults={{ origins: '', departureDate: '', returnDate: '', passengers: '2' }}
+                  countryChoice={
+                    stage.country && stage.countryDestinations.length > 0
+                      ? { destinations: page.destinationsDefault, hint: page.destinationsHint }
+                      : undefined
+                  }
                 />
                 <Link
                   href="/"

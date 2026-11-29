@@ -251,4 +251,40 @@ describe('the explorer form', () => {
     await userEvent.click(days[8]!);
     expect(screen.queryByRole('gridcell', { name: /, your departure, selected$/ })).toBeNull();
   }, 30_000);
+
+  describe('a country picked on the globe', () => {
+    const choice = { destinations: 'PMI, IBZ', hint: "Spain's airports, or any codes." };
+
+    function renderStart(countryChoice: typeof choice | undefined, submitted = {}) {
+      return render(
+        <ExploreSearchForm
+          label="Start a search"
+          values={{ country: 'ESP', ...submitted }}
+          submitted={submitted}
+          airports={listAirports()}
+          today={TODAY}
+          airportCodes={listAirports().map((airport) => airport.code)}
+          defaults={{ origins: '', departureDate: '', returnDate: '', passengers: '2' }}
+          countryChoice={countryChoice}
+        />,
+      );
+    }
+
+    it('starts To at its airports and says whose they are', () => {
+      renderStart(choice);
+      const chosen = screen.getByRole('list', { name: 'Chosen destinations' });
+      expect(within(chosen).getAllByRole('listitem')).toHaveLength(2);
+      expect(screen.getByText("Spain's airports, or any codes.")).toBeInTheDocument();
+    });
+
+    it('starts empty when no country is picked, and leaves a submitted To alone', () => {
+      const { unmount } = renderStart(undefined);
+      expect(screen.queryByRole('list', { name: 'Chosen destinations' })).toBeNull();
+      unmount();
+
+      renderStart(choice, { destinations: 'AYT' });
+      const chosen = screen.getByRole('list', { name: 'Chosen destinations' });
+      expect(within(chosen).getAllByRole('listitem')).toHaveLength(1);
+    });
+  });
 });
