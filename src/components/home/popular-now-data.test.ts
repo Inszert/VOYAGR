@@ -60,22 +60,19 @@ describe('toPopularNowCards', () => {
   });
 });
 
-describe('demo data rule', () => {
+describe('no demo data', () => {
+  // The owner removed the local-mode demo fallback: fixtures are never shown as places or prices.
   const inputs = [input('AYT', 66100), input('MLA', 40000)];
 
-  it('shows nothing for fixture prices unless demo is allowed', () => {
-    expect(toPopularNowCards(inputs, 'mock', 1)).toEqual([]);
-    expect(toPopularNowCards(inputs, 'mock', 1, { allowDemo: false })).toEqual([]);
+  it('shows nothing for fixture, sandbox or unknown prices: the honest empty state', () => {
+    for (const provenance of ['mock', 'test', 'unavailable'] as const) {
+      expect(toPopularNowCards(inputs, provenance, 1)).toEqual([]);
+    }
   });
 
-  it('labels fixture prices "Demo data" where demo is allowed, and never labels real ones', () => {
-    const demo = toPopularNowCards(inputs, 'mock', 1, { allowDemo: true });
-    expect(demo.map((c) => c.demoLabel)).toEqual(['Demo data', 'Demo data']);
-    const stored = toPopularNowCards(inputs, 'cached', 1, { allowDemo: true });
-    expect(stored.map((c) => c.demoLabel)).toEqual([null, null]);
-  });
-
-  it('never lets an unknown source through, even where demo is allowed', () => {
-    expect(toPopularNowCards(inputs, 'unavailable', 1, { allowDemo: true })).toEqual([]);
+  it('shows stored prices, with no demo label of any kind', () => {
+    const stored = toPopularNowCards(inputs, 'cached', 1);
+    expect(stored).toHaveLength(2);
+    expect(JSON.stringify(stored)).not.toMatch(/demo/i);
   });
 });

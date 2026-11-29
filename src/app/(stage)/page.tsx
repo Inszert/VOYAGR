@@ -208,7 +208,7 @@ export default async function DiscoverPage({
     })),
     page.provenance,
     passengers,
-    { allowDemo: page.demo },
+
   );
   const tripLength = page.assumptions
     ? page.assumptions.minNights === page.assumptions.maxNights

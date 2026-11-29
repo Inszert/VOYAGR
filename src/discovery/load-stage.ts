@@ -13,7 +13,6 @@ import { withDeadline, withDeadlineOr } from '@/lib/deadline';
 import { getLogger } from '@/lib/logger';
 import { getEnv } from '@/lib/env';
 import { AGED_NOTICE_AFTER_MS, type StageNotice } from './stage-notice';
-import { demoFallbackAllowed } from './demo-fallback';
 import { requestCacheRefresh } from '@/cache/request-refresh';
 import { ageOf } from '@/core/freshness';
 import {
@@ -129,8 +128,6 @@ export interface StagePage {
   readonly notice: StageNotice | null;
   /** No database in this run: prices are fetched live and kept in memory. */
   readonly localMode: boolean;
-  /** The prices on the stage are fixtures shown because local mode has nothing stored. */
-  readonly demo: boolean;
   /**
    * Unpriced because nothing is cached yet (first boot), not because pricing
    * failed: the worker has been asked and the page says so.
@@ -383,33 +380,6 @@ export async function loadStagePage(
       );
     }
   }
-  /*
-   * Local mode, nothing stored: the memory store starts empty on every restart, so the lists of
-   * stored prices would be empty. Fill them from the fixtures, labelled "Demo data" (provenance
-   * `mock`). Never in production, and never when a stored snapshot exists.
-   */
-  let demo = false;
-  if (
-    !outcome &&
-    discovery !== null &&
-    discovery.snapshot === null &&
-    dataSource.effective !== 'mock' &&
-    demoFallbackAllowed({ nodeEnv: getEnv().NODE_ENV, localMemoryMode: isLocalMemoryMode() })
-  ) {
-    try {
-      const fixtures = await withDeadline(
-        getDiscoverySource().read({ ...discoveryInput, source: 'mock' }),
-        left(300),
-        'demo snapshot',
-      );
-      if (fixtures.snapshot) {
-        discovery = { ...fixtures, pending: false, refreshWanted: discovery.refreshWanted };
-        demo = true;
-      }
-    } catch (error) {
-      log.warn({ err: error }, 'the demo snapshot could not be built');
-    }
-  }
   const snapshot = discovery?.snapshot ?? null;
 
   // The worker fills the cache; a page only says what it found missing or old.
@@ -599,7 +569,6 @@ export async function loadStagePage(
       hasSnapshot: snapshot !== null,
     }),
     localMode: isLocalMemoryMode(),
-    demo,
     pricesLoading: discovery?.pending ?? false,
     awaitingCountry,
     stage,

@@ -8,7 +8,7 @@ import type { PopularNowCard } from './popular-now-data';
  * Each card says, in words, where the trip starts and ends, what one person pays and what the group
  * pays, how long the trip is, how many stops, what the figure leaves out, and where the photograph
  * comes from. The tier chip is a shape and a word, never a colour alone. With no real stored price
- * the section says prices are on their way instead of showing blank cards or demo figures.
+ * the section says prices are on their way instead of showing blank cards or invented figures.
  */
 
 const TIER_SHAPE: Record<string, string> = {
@@ -61,9 +61,7 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
           Popular right now
         </h2>
         <p className="text-ink-muted mt-2 max-w-[60ch] text-[15px] leading-relaxed">
-          {cards.some((c) => c.demoLabel)
-            ? `Demo data for ${originName}, shown only on this development machine because nothing is stored yet. These are not real prices.`
-            : `The cheapest trips from ${originName} we have a stored price for, cheapest first. Prices are as we last saw them and can change.`}
+          {`The cheapest trips from ${originName} we have a stored price for, cheapest first. Prices are as we last saw them and can change.`}
         </p>
 
         {cards.length === 0 ? (
@@ -77,7 +75,7 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
         ) : (
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map(
-              ({ card, perPerson, group, stops, excludedNote, tier, tierLabel, demoLabel }) => (
+              ({ card, perPerson, group, stops, excludedNote, tier, tierLabel }) => (
                 <li
                   key={card.code}
                   className="border-border bg-panel flex flex-col overflow-hidden rounded-(--radius-card) border"
@@ -109,11 +107,6 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
                     ) : null}
 
                     <ul className="text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      {demoLabel ? (
-                        <li className="text-caution-ink font-medium">
-                          {demoLabel}, not a real price
-                        </li>
-                      ) : null}
                       <li>{tripLength}</li>
                       <li>{stops}</li>
                       {tier && tierLabel ? (
