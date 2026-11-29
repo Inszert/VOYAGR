@@ -1,4 +1,5 @@
 import { format } from '@/core/money';
+import { chipTiers, type ChipTier } from '@/discovery/chip-tier';
 import type { DataProvenance } from '@/core/trip/provenance';
 import { parseCountry, type Country } from '@/discovery/countries';
 import {
@@ -116,6 +117,8 @@ export interface StageData {
     readonly highlighted: boolean;
     /** Rainy, dry, snowy or mild for the searched dates; null with no outlook. */
     readonly condition: SkyCondition | null;
+    /** Where the price sits among the priced pins; null with no price. */
+    readonly tier: ChipTier | null;
   }[];
   readonly routes: ReturnType<typeof routesToGeoJson>;
   /** The origin-to-destination lines the search itself asked for, also as text. */
@@ -181,6 +184,7 @@ export function buildStageData(input: StageDataInput): StageData {
     ]),
   );
 
+  const tiers = chipTiers(points.map((point) => point.cheapestTotal));
   const pricedChips = points.map((point, rank) => ({
     destination: point.destination,
     name: point.name,
@@ -196,6 +200,7 @@ export function buildStageData(input: StageDataInput): StageData {
       point.destination === input.selectedDestination ||
       (country !== null && point.adm0 === country.adm0),
     condition: skyConditionOf(point.weather),
+    tier: tiers[rank] ?? null,
   }));
 
   /*
@@ -224,6 +229,7 @@ export function buildStageData(input: StageDataInput): StageData {
         rank: points.length + index,
         highlighted: true,
         condition: null,
+        tier: null,
       }))
     : [];
 

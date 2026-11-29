@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui';
 import type { DataProvenance, SourceAttribution } from '@/core/trip/provenance';
 import { bandFor, monthName, sunLatitude, type SurfaceKind } from '@/discovery/seasons';
 import type { SkyCondition } from '@/discovery/sky-condition';
+import { CHIP_TIER_LABEL, type ChipTier } from '@/discovery/chip-tier';
 import {
   routeDashPattern,
   buildGlobeStyle,
@@ -141,6 +142,8 @@ export interface StageChip {
   readonly highlighted: boolean;
   /** What the sky does there on the searched dates. Absent or null: no outlook. */
   readonly condition?: SkyCondition | null;
+  /** Where the price sits among the priced pins. Absent or null: no price, no tier. */
+  readonly tier?: ChipTier | null;
 }
 
 export interface StageOrigin {
@@ -3599,12 +3602,14 @@ export function GlobeStage({
             data-destination={chip.destination}
             data-lnglat={`${chip.position[0]},${chip.position[1]}`}
             data-highlighted={chip.highlighted ? 'true' : undefined}
+            data-tier={chip.label && chip.tier ? chip.tier : undefined}
             className={cn(
               // `stage-scope` so the provenance badge inside picks up the
               // glass palette; a badge drawn for a page is unreadable here.
               'voyagr-chip stage-scope stage-rise text-stage-chip-ink focus-visible:outline-stage-accent',
               'flex items-center gap-3 text-left leading-tight whitespace-nowrap',
               chip.highlighted ? 'voyagr-chip-on' : '',
+              chip.label && chip.tier ? 'voyagr-chip-tiered' : '',
             )}
             style={{ '--stage-delay': `${Math.min(chip.rank, 8) * 50}ms` } as React.CSSProperties}
           >
@@ -3629,6 +3634,10 @@ export function GlobeStage({
               {chip.label ? (
                 <span className="flex items-center gap-1.5 text-[14px] leading-tight text-white">
                   <span className="tabular-nums">{chip.label}</span>
+                  {/* The tier in words, so the colour is never the only signal. */}
+                  {chip.tier ? (
+                    <span className="voyagr-chip-tier">{CHIP_TIER_LABEL[chip.tier]}</span>
+                  ) : null}
                   {/*
                     No badge on a pin. Honesty is in the words around the
                     globe: "from" in front of every price, the line under the
