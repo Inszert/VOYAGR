@@ -39,6 +39,23 @@ export function loadBestOptionsForPage(request: BestOptionsRequest): Promise<Bes
   });
 }
 
+/**
+ * Best options from storage alone: no client is built, no provider is asked. The page reads this
+ * beside the live-capable load, so the stored rows show even when the live part does not return.
+ */
+export function loadStoredBestOptionsForPage(
+  request: BestOptionsRequest,
+): Promise<BestOptionsLoad> {
+  return loadBestOptions(request, {
+    client: { callTool: async () => ({ ok: false }) } as unknown as McpClient,
+    cache: getCacheStore(),
+    repository: getRepositories().kiwiOffers,
+    limiter: createLimiter(1),
+    maxLiveCalls: 0,
+    storedOnly: true,
+  });
+}
+
 /** Whether the page may look for best options at all: real Kiwi prices only, never fixtures. */
 export function bestOptionsAvailable(effectiveSource: string): boolean {
   return effectiveSource === 'api' && getEnv().FLIGHT_PROVIDER === 'kiwi-mcp';

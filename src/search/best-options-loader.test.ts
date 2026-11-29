@@ -121,6 +121,39 @@ describe('loadBestOptions', () => {
     expect(result.summary).toContain('still being checked');
   });
 
+  it('shows stored rows within the budget when the live provider never answers', async () => {
+    const T0 = Date.parse('2026-12-01T10:00:00.000Z');
+    let clock = T0;
+    const { deps } = setup({ now: () => clock });
+    await loadBestOptions(REQUEST, deps);
+
+    // Thirteen hours on, the stored answers are due a live check that never comes back.
+    clock = T0 + 13 * 3_600_000;
+    const never = vi.fn(() => new Promise<never>(() => undefined));
+    const started = Date.now();
+    const result = await loadBestOptions(REQUEST, {
+      ...deps,
+      client: { callTool: never, close: async () => undefined } as unknown as McpClient,
+      budgetMs: 50,
+    });
+
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(result.candidates.length).toBeGreaterThan(0);
+    expect(result.coverage.fallbackNote).toContain('live check did not finish');
+  });
+
+  it('reads storage alone without asking the provider', async () => {
+    const { callTool, deps } = setup();
+    const first = await loadBestOptions(REQUEST, deps);
+    callTool.mockClear();
+
+    const result = await loadBestOptions(REQUEST, { ...deps, storedOnly: true, maxLiveCalls: 0 });
+
+    expect(callTool).not.toHaveBeenCalled();
+    expect(result.candidates.length).toBe(first.candidates.length);
+    expect(result.coverage.stillRunning).toBe(0);
+  });
+
   describe('explicit search freshness (12 hours)', () => {
     const HOUR = 3_600_000;
     const T0 = Date.parse('2026-12-01T10:00:00.000Z');

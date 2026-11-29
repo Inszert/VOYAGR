@@ -74,6 +74,7 @@ vi.mock('@/discovery/load-stage', async (importOriginal) => ({
 
 vi.mock('@/search/best-options-runtime', () => ({
   bestOptionsAvailable: () => true,
+  loadStoredBestOptionsForPage: async () => null,
   loadBestOptionsForPage: async () => ({
     candidates: [
       {

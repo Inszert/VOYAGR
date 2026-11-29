@@ -74,6 +74,8 @@ export interface BestOptionsDeps {
   readonly maxLiveCalls?: number;
   readonly budgetMs?: number;
   readonly now?: () => number;
+  /** Read storage only: no live call is made and none is waited for. */
+  readonly storedOnly?: boolean;
 }
 
 export interface BestOptionsCoverage {
@@ -377,7 +379,23 @@ export async function loadBestOptions(
   });
 
   const answers = new Map<string, KiwiLookupResult>();
-  const running = origins.map((origin) =>
+  // The stored read starts now, beside the live one, so the stored rows are already in hand when the
+  // budget runs out: they never wait for a live check, and a slow live check never delays them.
+  const storedPath = new KiwiReadPath({
+    provider: STORAGE_ONLY,
+    cache: deps.cache,
+    repository: deps.repository,
+    ...now,
+  });
+  const storedReads = new Map<string, Promise<KiwiLookupResult | null>>(
+    origins.map((origin) => [
+      origin,
+      storedPath
+        .lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS })
+        .catch(() => null),
+    ]),
+  );
+  const running = (deps.storedOnly ? [] : origins).map((origin) =>
     live.lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS }).then(
       async (result) => {
         // Only a fresh live answer is worth a row per pair; a stored one is already stored.
@@ -405,18 +423,10 @@ export async function loadBestOptions(
 
   const unfinished = origins.filter((origin) => !answers.has(origin));
   if (unfinished.length > 0) {
-    const stored = new KiwiReadPath({
-      provider: STORAGE_ONLY,
-      cache: deps.cache,
-      repository: deps.repository,
-      ...now,
-    });
     await Promise.all(
       unfinished.map(async (origin) => {
         // An older stored answer still shows, with its age; nothing stored stays "waiting".
-        const result = await stored
-          .lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS })
-          .catch(() => null);
+        const result = await storedReads.get(origin)!;
         // Stored offers, shown with their age and never as current: the live check did not finish.
         if (result && result.status !== 'no_data') {
           answers.set(origin, { ...result, liveCheckFailed: result.status === 'stale' });
@@ -454,7 +464,7 @@ export async function loadBestOptions(
     liveCalls: cap.used,
     fromStorage,
     capped: cap.refused > 0,
-    stillRunning: unfinished.length,
+    stillRunning: deps.storedOnly ? 0 : unfinished.length,
     fallbackNote,
   };
   return {

@@ -35,6 +35,7 @@ import { BEST_OPTIONS_BUDGET_MS, type BestOptionsLoad } from '@/search/best-opti
 import {
   bestOptionsAvailable,
   loadBestOptionsForPage,
+  loadStoredBestOptionsForPage,
   loadCountryPricesForPage,
   loadStoredCountryPricesForPage,
 } from '@/search/best-options-runtime';
@@ -82,6 +83,29 @@ const EXTRAS_BUDGET_MS = 1500;
 export const metadata: Metadata = {
   title: 'Explore',
 };
+
+/**
+ * Best options, stored rows first. The stored read starts beside the live-capable one; when the
+ * live part is late or fails, the page shows what storage has instead of nothing. The live part
+ * only adds to it.
+ */
+async function loadBestOptionsWithStoredFloor(
+  request: Parameters<typeof loadBestOptionsForPage>[0],
+): Promise<BestOptionsLoad | null> {
+  const storedRead = withDeadlineOr<BestOptionsLoad | null>(
+    loadStoredBestOptionsForPage(request),
+    EXTRAS_BUDGET_MS,
+    'stored best options',
+    null,
+  ).then((read) => read.value);
+  const liveRead = await withDeadlineOr<BestOptionsLoad | null>(
+    loadBestOptionsForPage(request),
+    BEST_OPTIONS_BUDGET_MS + 500,
+    'best options',
+    null,
+  );
+  return liveRead.value ?? (await storedRead);
+}
 
 /**
  * A starting name for a saved search.
@@ -306,14 +330,7 @@ export default async function ExplorePage({
       : Promise.resolve(null),
     // Month prices: stored only, bounded, and at most one line when any is missing.
     loadExploreFlex(strip ? () => loadFlexForTrip(strip, { storedOnly: true }) : null),
-    bestRequest
-      ? withDeadlineOr<BestOptionsLoad | null>(
-          loadBestOptionsForPage(bestRequest),
-          BEST_OPTIONS_BUDGET_MS + 500,
-          'best options',
-          null,
-        ).then((read) => read.value)
-      : Promise.resolve<BestOptionsLoad | null>(null),
+    bestRequest ? loadBestOptionsWithStoredFloor(bestRequest) : Promise.resolve(null),
     countryRequest
       ? withDeadlineOr<CountryPricesLoad | null>(
           loadCountryPricesForPage(
