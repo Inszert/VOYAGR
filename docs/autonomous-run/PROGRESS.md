@@ -279,3 +279,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - Cause: MapLibre's globe still maps a pixel in the dark space round the sphere to a country (a click left of Europe selected Brazil). Fix: `pointOnSphere` (`globe-motion.ts`) gates the country click and hover handlers in `globe-stage.tsx` on the measured silhouette; camera, data and rendering loop untouched.
 - Browser (Explore, 1440): before, 4 of 36 outside points selected BRA/RUS/CAN; after, 0, and a point over Ukraine still selects UKR. Tests: `globe-motion.test.ts` (3 new); tsc 0, eslint 0, vitest src/components/discovery 143 passed.
+
+### Home seed job: Popular right now gets cards for every launch place (2026-11-29)
+
+- New worker job `flights.seed-home` (`src/jobs/seed-home-flights.ts`): origins KSC and BUD, the 28 launch places, August 2027 (departures 2027-08-01 to 2027-08-31, 7 nights, 1 traveller, EUR), 6 places per Kiwi call, one call per origin per batch, one row per real pair through `storeRealPairs`. Runs once at worker start, then every `FLIGHT_REFRESH_EVERY_HOURS`, only with `FLIGHT_REFRESH_ENABLED` (the switch of `flights.refresh-stale`). Spends the refresh budget; one warning line when it is spent.
+- Tests: `seed-home-flights.test.ts` (6), including the stored Popular loader returning more than 3 cards after a run.

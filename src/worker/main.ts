@@ -20,6 +20,13 @@ import {
   startRefreshStaleScheduler,
   type RefreshStaleScheduler,
 } from '@/jobs/refresh-stale-flights';
+import {
+  createSeedHomeFlightsHandler,
+  SEED_HOME_FLIGHTS_JOB,
+  startSeedHomeScheduler,
+  type SeedHomeScheduler,
+} from '@/jobs/seed-home-flights';
+import { createMcpClient, type McpClient } from '@/providers/mcp/client';
 import { getCacheStore } from '@/cache';
 import { createKiwiMcpFlightProvider } from '@/providers/flights/kiwi-mcp';
 import { KiwiReadPath } from '@/providers/flights/kiwi-read-path';
@@ -54,6 +61,8 @@ export interface WorkerHandle {
   readonly nightlyCleanup: NightlyCleanupScheduler;
   /** Null unless the stale flight refresh is switched on (FLIGHT_REFRESH_ENABLED). */
   readonly staleFlights: RefreshStaleScheduler | null;
+  /** Null unless the flight refresh is switched on: the launch-destination price seed. */
+  readonly seedHomeFlights: SeedHomeScheduler | null;
   stop(): Promise<void>;
 }
 
@@ -112,6 +121,20 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
     }),
   );
 
+  // The home seed builds its MCP client on the first call, so a run with nothing to ask opens none.
+  let seedClient: McpClient | null = null;
+  queue.register(
+    SEED_HOME_FLIGHTS_JOB,
+    createSeedHomeFlightsHandler({
+      repositories,
+      client: () =>
+        (seedClient ??= createMcpClient({
+          dailyBudget: getEnv().KIWI_MCP_DAILY_BUDGET,
+          refreshDailyBudget: getEnv().KIWI_REFRESH_DAILY_BUDGET,
+        })),
+    }),
+  );
+
   await queue.start();
 
   // A restart must not wait a full interval before noticing work that fell due
@@ -159,7 +182,9 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
   const nightlyCleanup = startNightlyCleanupScheduler(queue, { hourUtc: env.CLEANUP_UTC_HOUR });
 
   let staleFlights: RefreshStaleScheduler | null = null;
+  let seedHomeFlights: SeedHomeScheduler | null = null;
   if (flightRefreshEnabled(env.FLIGHT_REFRESH_ENABLED, env.NODE_ENV)) {
+    seedHomeFlights = startSeedHomeScheduler(queue, { everyHours: env.FLIGHT_REFRESH_EVERY_HOURS });
     staleFlights = startRefreshStaleScheduler(queue, {
       everyHours: env.FLIGHT_REFRESH_EVERY_HOURS,
     });
@@ -181,8 +206,11 @@ export async function startWorker(options: WorkerOptions = {}): Promise<WorkerHa
     liteapiSnapshot,
     nightlyCleanup,
     staleFlights,
+    seedHomeFlights,
     async stop() {
       staleFlights?.stop();
+      seedHomeFlights?.stop();
+      await seedClient?.close().catch(() => undefined);
       scheduler.stop();
       liteapiSnapshot?.stop();
       nightlyCleanup.stop();
