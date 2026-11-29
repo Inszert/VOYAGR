@@ -1,4 +1,4 @@
-import { Container, Icon, type IconName } from '@/components/ui';
+import { Container, Icon } from '@/components/ui';
 import {
   demoDataSentence,
   type DataProvenance,
@@ -6,14 +6,14 @@ import {
 } from '@/core/trip/provenance';
 import type { AirportSuggestion } from '@/search/destination-names';
 import type { SearchFormErrors } from '@/search/schema';
-import { CompactSearch } from './compact-search';
+import { LandingSearch } from '@/components/home/landing-search';
+import { LandingMemory } from '@/components/home/landing-memory';
+import type { LandingPreset } from '@/discovery/landing-presets';
+import { PriceLegend } from './price-legend';
 import { StageSlot } from './stage-slot';
 import { StageSync } from './stage-sync';
 import type { StageData } from './stage-store';
-import { FeaturedCard } from './featured-card';
 import { HeroMetrics } from './hero-metrics';
-import { HeroRail, type HeroRailItem } from './hero-rail';
-import { MorePlaces } from './more-places';
 
 /**
  * The stage: the first screen of the product.
@@ -58,33 +58,17 @@ export interface DiscoveryStageProps {
   season: { readonly description: string; readonly month: string };
   /** Every airport the catalogue knows, for the search suggestions. */
   airports: readonly AirportSuggestion[];
-  /**
-   * Up to five live destinations for the right-edge rail, each tied to its pin.
-   * The same places, figures and links as the rail below the hero.
-   */
-  rail?: readonly HeroRailItem[];
-  /** The one destination on the hero: the first of the rail, and why it is first. */
-  featured?: { readonly item: HeroRailItem; readonly reason: string } | null;
+  /** The three quick starts under the search. */
+  presets: readonly LandingPreset[];
+  /** The origin the server drew into the form, so the browser can tell whether to change it. */
+  serverOrigin: string;
   /** True when the stage sits above results, so the copy can be shorter. */
   searched: boolean;
   action: '/' | '/explore';
 }
 
-/**
- * What the product promises, under the thing that delivers it.
- *
- * Four short claims, each one true of what is actually built. The icons are
- * decoration beside words that already say it - see `Icon`.
- */
-const PROMISES: readonly (readonly [IconName, string, string])[] = [
-  ['plane', 'Whole trips', 'Flights, hotel and transfers'],
-  ['tag', 'Every cost tagged', 'Quoted, estimated or excluded'],
-  ['calendar', 'Flexible dates', 'See what a week is worth'],
-  ['bell', 'It keeps looking', 'Re-prices after you leave'],
-];
-
-const INTRO =
-  'Flights, a hotel and the ride from the airport, priced together and ranked by what the whole trip is worth to you. Voyagr keeps looking after you close the tab, and tells you when a better one appears.';
+const PROMISE =
+  'Flights, a hotel and the ride from the airport, priced together, so you see what the whole trip costs before you book anything.';
 
 export function DiscoveryStage({
   globe,
@@ -92,7 +76,6 @@ export function DiscoveryStage({
   today,
   values,
   defaults,
-  lensDefaults,
   errors,
   destinationsDefault,
   destinationsHint,
@@ -101,10 +84,9 @@ export function DiscoveryStage({
   sources = [],
   season,
   airports,
-  rail = [],
-  featured = null,
+  presets,
+  serverOrigin,
   searched,
-  action,
 }: DiscoveryStageProps) {
   return (
     /*
@@ -137,30 +119,22 @@ export function DiscoveryStage({
       <div aria-hidden="true" className="voyagr-grid pointer-events-none absolute inset-0 -z-10" />
 
       {/*
-        The stage: one screen. The planet is the page - centred and large
-        behind the words, and the words sit on the dark limb at the bottom
-        left. `data-hero` is what the globe measures its visibility against:
-        the idle turn and the arcs' light stop when less than a fifth of it
-        is on screen.
+        The stage. The planet is behind the words and the form, on the right of a wide screen and
+        under the form on a phone. `data-hero` is what the globe measures its visibility against:
+        the idle turn and the arcs' light stop when less than a fifth of it is on screen. The hero
+        grows with its content (a phone's stacked form is taller than the screen), and the planet's
+        box is the hero itself, so it never shifts the layout: it is absolutely placed.
       */}
       <StageSlot
         variant="stage"
         data-hero
-        className="group/hero relative h-[calc(100svh-var(--hero-top,0px))] min-h-[40rem] pt-[calc(var(--hero-top,0px)+72px)] sm:h-[calc(100svh-var(--hero-top,0px))] sm:min-h-[44rem] sm:pt-[calc(var(--hero-top,0px)+72px)] lg:overflow-clip"
+        className="group/hero relative min-h-[calc(100svh-var(--hero-top,0px))] pt-[calc(var(--hero-top,0px)+72px)] lg:overflow-clip"
       >
         <HeroMetrics />
 
-        {/*
-          The planet is not here. One globe lives above this page and the
-          explorer (see `(stage)/layout.tsx`), and fills this box: the hero
-          itself is its slot. On a phone it starts 38% down the screen and is
-          as tall as the sphere is wide (118vw), so it bleeds off both sides; from
-          1024px it is the whole hero with the camera padded so the sphere's
-          centre is at 66% of the width, and the bottom of the planet runs off
-          the hero, which crops it. The classes that place it live in
-          `stage-host.tsx`. This page only says what it should show.
-        */}
+        {/* The planet is not here: one globe lives above this page and the explorer. See `stage-host.tsx`. */}
         <StageSync data={globe} />
+        <LandingMemory serverOrigin={serverOrigin} hasOriginInUrl={Boolean(values.origins)} />
 
         {/* Dark behind the words wherever the planet comes under them: a scrim, not a panel. */}
         <div
@@ -170,27 +144,16 @@ export function DiscoveryStage({
 
         <Container
           size="wide"
-          className="pointer-events-none relative z-10 flex h-full flex-col justify-between pb-5 sm:justify-end sm:pb-6"
+          className="pointer-events-none relative z-10 flex flex-col gap-4 pt-3 pb-10 sm:pt-6 lg:pb-14"
         >
           <div
             data-globe-overlay
-            className="ease-out-quart duration-settled flex max-w-[44rem] flex-col gap-4 pt-4 transition-[opacity,translate] group-has-[[aria-haspopup=dialog][aria-expanded=true]]/hero:-translate-y-2 group-has-[[aria-haspopup=dialog][aria-expanded=true]]/hero:opacity-0 max-sm:group-has-[#hero-search-open:checked]/hero:opacity-0 sm:pb-8 lg:max-w-[400px] 2xl:max-w-[460px]"
+            className="flex max-w-[46rem] flex-col gap-4 group-has-[[aria-haspopup=dialog][aria-expanded=true]]/hero:pointer-events-none"
           >
-            <p
-              className="stage-rise text-muted text-[11px] font-medium tracking-[0.16em] uppercase"
-              style={{ '--stage-delay': '0ms' } as React.CSSProperties}
-            >
-              Explore · Discover · Go further
-            </p>
-            {/*
-              Three lines at most, and no full stop. A display serif at this
-              size is a shape before it is a sentence; the headline sits over
-              the dark limb, bottom left, and the sphere stays clear of it.
-            */}
             <h1
               id="stage-heading"
-              className="stage-rise max-w-[15ch] text-[2.75rem] leading-none tracking-[-0.03em] text-balance sm:text-[3.5rem] lg:max-w-[400px] lg:text-[3rem] 2xl:max-w-[460px] 2xl:text-[3.5rem]"
-              style={{ '--stage-delay': '40ms' } as React.CSSProperties}
+              className="stage-rise max-w-[22ch] text-[2.125rem] leading-[1.04] tracking-[-0.03em] text-balance sm:text-[3rem] lg:text-[3.25rem]"
+              style={{ '--stage-delay': '0ms' } as React.CSSProperties}
             >
               {searched ? (
                 <>
@@ -204,99 +167,58 @@ export function DiscoveryStage({
               )}
             </h1>
             <p
-              className="stage-rise text-muted max-w-[520px] text-[16px] leading-[1.6] max-sm:hidden lg:max-w-[400px]"
-              style={{ '--stage-delay': '80ms' } as React.CSSProperties}
+              className="stage-rise text-ink-muted max-w-[38rem] text-[15px] leading-[1.5] sm:text-[16px]"
+              style={{ '--stage-delay': '40ms' } as React.CSSProperties}
             >
-              {INTRO}
+              {PROMISE}
             </p>
           </div>
 
-          {/* The one bar. Expands in place, upward. */}
           <div
             data-globe-overlay
-            className="stage-rise pointer-events-auto w-full max-sm:absolute max-sm:inset-x-5 max-sm:bottom-[calc(1.25rem+var(--consent-h,0px))] max-sm:w-auto lg:max-w-[920px]"
-            style={{ '--stage-delay': '120ms' } as React.CSSProperties}
+            className="stage-rise pointer-events-auto w-full max-w-[46rem]"
+            style={{ '--stage-delay': '80ms' } as React.CSSProperties}
           >
-            <CompactSearch
+            <LandingSearch
               key={formKey}
-              variant="bar"
               values={values}
               defaults={defaults}
               errors={errors}
-              action={action}
-              here="/"
               destinationsDefault={destinationsDefault}
               destinationsHint={destinationsHint}
               carry={carry}
               airports={airports}
               today={today}
-              lensDefaults={lensDefaults}
+              presets={presets}
             />
           </div>
 
-          {/* One destination, bottom right of the planet, like a pin that has been opened. */}
-          {featured ? (
-            <div className="pointer-events-auto absolute right-4 bottom-[6.5rem] hidden w-[19.5rem] lg:block xl:right-6">
-              <FeaturedCard item={featured.item} reason={featured.reason} />
-            </div>
-          ) : null}
+          {/* The tiers the pins on the globe are coloured by, in words and shapes. */}
+          <PriceLegend className="pointer-events-auto static flex" />
+
+          {/*
+            One line at the weight of a caption. Where the sun stands this month hangs off the
+            globe glyph, as its title for a pointer and in the accessibility tree for everyone else.
+            A demo price is said to be demo; a real one is never called demo.
+          */}
+          <p className="text-dim flex flex-wrap items-center gap-x-2 text-[12px]">
+            <span
+              tabIndex={0}
+              title={season.description}
+              className="focus-visible:outline-accent-ink inline-flex min-h-6 items-center rounded-full"
+            >
+              <Icon name="globe" size={1} className="size-[13px]" />
+              <span className="sr-only">{season.description}</span>
+            </span>
+            {provenance === 'mock' ? (
+              <span>
+                {demoDataSentence(sources) ??
+                  'Every price on the globe is demo data from fixtures, not a real offer.'}
+              </span>
+            ) : null}
+          </p>
         </Container>
       </StageSlot>
-
-      <Container
-        size="wide"
-        className="pointer-events-auto flex flex-col gap-8 pt-10 pb-12 lg:pb-16"
-      >
-        <HeroRail items={rail} provenance={provenance} sources={sources} />
-
-        <p className="text-muted max-w-[520px] text-[15px] leading-[1.6] sm:hidden">{INTRO}</p>
-
-        {/*
-          One row of four, with the chip above the words rather than beside
-          them, so none of them runs past two lines.
-        */}
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
-          {PROMISES.map(([icon, title, detail]) => (
-            <li key={title} className="flex min-w-0 flex-col gap-2.5">
-              <span
-                aria-hidden="true"
-                className="voyagr-tile text-muted grid size-[34px] place-items-center rounded-[10px]"
-              >
-                <Icon name={icon} size={1} className="size-[17px]" />
-              </span>
-              <span className="min-w-0">
-                <span className="text-text block text-[12px] font-medium">{title}</span>
-                <span className="text-dim mt-0.5 block text-[12px] leading-[1.35]">{detail}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {/*
-          One line, at the weight of a caption. Where the sun stands this month
-          hangs off the globe glyph, as its title for a pointer and in the
-          accessibility tree for everyone else.
-        */}
-        <p className="text-dim flex flex-wrap items-center gap-x-2 text-[11px]">
-          <span
-            tabIndex={0}
-            title={season.description}
-            className="focus-visible:outline-accent-ink inline-flex rounded-full"
-          >
-            <Icon name="globe" size={1} className="size-[13px]" />
-            <span className="sr-only">{season.description}</span>
-          </span>
-          {provenance === 'mock' ? (
-            <span>
-              {demoDataSentence(sources) ??
-                'Every price on the globe is demo data from fixtures, not a real offer.'}
-            </span>
-          ) : null}
-        </p>
-      </Container>
-      <div className="pointer-events-auto">
-        <MorePlaces />
-      </div>
     </section>
   );
 }

@@ -212,3 +212,10 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - The globe's tier is computed in `src/discovery/chip-tier.ts` with the same integer rule as `tiersFor` in core (not exported, core not editable here). Tier labels use the same words.
 - Focus ring colour moved from brand-500 (4.16:1) to `--color-focus` (11.8:1), site-wide.
 - Co-author trailer on these commits is Claude Sonnet 5.5 (the session's attribution), not Haiku 5.5 as the brief asked.
+
+## Job 5 landing (2026-11-29)
+- consent-banner.test.tsx: the cookie text assertion changed to the new, shorter wording. Reason: the bar became a compact bottom-left card (Details, Decline, Accept in one row); the claim it makes is unchanged. The equal-weight and link assertions are untouched.
+- Landing removes HeroRail, the four promises, DestinationMoment, NextTripPanel and the "See prices for ..." wall from `/`. Their content moved to Popular right now, How Voyagr works and All destinations. The components stay in the repo.
+- Footer has no Contact link: the repo holds no contact address and one was not invented. About points to #how-it-works.
+- Pin provenance (`src/discovery/pin-provenance.ts`): a pin follows its flights source, not the page's weakest-wins value.
+- Stepper arrows are now minus and plus side by side, 44px each, instead of two stacked 16px chevrons.

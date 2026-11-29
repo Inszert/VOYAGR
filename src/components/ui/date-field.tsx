@@ -157,7 +157,7 @@ export const DateField = React.forwardRef<HTMLInputElement, DateFieldProps>(func
                   'data-[state=open]:text-text',
                   // The box, not the glyph: it is transparent, so a
                   // larger target costs nothing visually.
-                  bare ? 'right-0 size-7' : 'right-1 size-9',
+                  bare ? 'right-0 size-11' : 'right-1 size-11',
                 )}
               >
                 <Icon name="calendar" className={bare ? 'size-[14px]' : 'size-4'} />

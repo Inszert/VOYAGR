@@ -65,7 +65,7 @@ export function ConsentBanner({ initialChoice }: ConsentBannerProps) {
       return;
     }
 
-    const publish = () => root.style.setProperty('--consent-h', `${element.offsetHeight}px`);
+    const publish = () => root.style.setProperty('--consent-h', `${element.offsetHeight + 16}px`);
     publish();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
     observer?.observe(element);
@@ -108,45 +108,46 @@ export function ConsentBanner({ initialChoice }: ConsentBannerProps) {
       ref={ref}
       role="region"
       aria-label="Cookies"
-      className="bg-panel border-hairline fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgb(0_0_0/0.35)]"
+      // A compact card in the bottom-left corner, not a bar across the page: it never spans the
+      // form or the search button, and the globe side of the screen stays clear.
+      className="bg-panel border-hairline fixed bottom-3 left-3 z-40 w-[min(21rem,calc(100vw-1.5rem))] rounded-(--radius-card) border p-4 shadow-[0_8px_32px_rgb(0_0_0/0.45)] sm:bottom-4 sm:left-4"
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        <p className="text-text text-sm leading-relaxed">
-          We use one partner script (Travelpayouts) to track bookings made through our links. No ads
-          profile is built by us.{' '}
-          <a
-            href="/privacy#cookies"
-            className="text-accent-ink underline underline-offset-4 hover:no-underline"
-          >
-            Cookie details
-          </a>
-        </p>
-        <div className="flex shrink-0 gap-3">
-          <Button
-            variant="secondary"
-            size="md"
-            className="flex-1 sm:flex-none"
-            disabled={pending}
-            onClick={() => void choose('declined')}
-          >
-            Decline
-          </Button>
-          <Button
-            variant="secondary"
-            size="md"
-            className="flex-1 sm:flex-none"
-            disabled={pending}
-            onClick={() => void choose('accepted')}
-          >
-            Accept
-          </Button>
-        </div>
-        {failed ? (
-          <p role="alert" className="text-critical-ink text-sm sm:basis-full">
-            Your choice could not be saved. Please try again.
-          </p>
-        ) : null}
+      <p className="text-text text-sm leading-relaxed">
+        One partner script (Travelpayouts) tracks bookings made through our links. We build no ads
+        profile.
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <a
+          href="/privacy#cookies"
+          className="text-accent-ink inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4 hover:no-underline"
+        >
+          Details
+          <span className="sr-only"> about cookies</span>
+        </a>
+        <Button
+          variant="secondary"
+          size="md"
+          className="min-h-11 flex-1"
+          disabled={pending}
+          onClick={() => void choose('declined')}
+        >
+          Decline
+        </Button>
+        <Button
+          variant="secondary"
+          size="md"
+          className="min-h-11 flex-1"
+          disabled={pending}
+          onClick={() => void choose('accepted')}
+        >
+          Accept
+        </Button>
       </div>
+      {failed ? (
+        <p role="alert" className="text-critical-ink mt-2 text-sm">
+          Your choice could not be saved. Please try again.
+        </p>
+      ) : null}
     </section>
   );
 }

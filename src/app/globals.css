@@ -2559,3 +2559,18 @@
   flex: none;
   margin: 0;
 }
+
+/* Text fields in the search are at least 44px tall, so the whole row is a target, not a sliver. */
+.voyagr-search input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  min-height: 2.75rem;
+}
+
+/* Name-only globe labels are 23px tall. The hit area grows to 44px; the look does not. */
+.voyagr-chip {
+  position: relative;
+}
+.voyagr-chip::after {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}

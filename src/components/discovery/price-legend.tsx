@@ -1,3 +1,4 @@
+import { cn } from '@/lib/cn';
 import { CHIP_TIER_LABEL, type ChipTier } from '@/discovery/chip-tier';
 
 /**
@@ -6,11 +7,14 @@ import { CHIP_TIER_LABEL, type ChipTier } from '@/discovery/chip-tier';
  */
 const TIERS: readonly ChipTier[] = ['cheapest', 'good_value', 'expensive'];
 
-export function PriceLegend() {
+export function PriceLegend({ className }: { className?: string } = {}) {
   return (
     <ul
       aria-label="Price key"
-      className="voyagr-legend pointer-events-none absolute bottom-4 left-4 z-[5] flex flex-wrap items-center gap-x-3 gap-y-1"
+      className={cn(
+        'voyagr-legend pointer-events-none absolute bottom-4 left-4 z-[5] flex flex-wrap items-center gap-x-3 gap-y-1',
+        className,
+      )}
     >
       {TIERS.map((tier) => (
         <li key={tier} data-tier={tier} className="voyagr-legend-item">

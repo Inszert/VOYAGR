@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Playfair_Display } from 'next/font/google';
+import Link from 'next/link';
 import { SkipLink } from '@/components/ui';
 import { AccountNav } from '@/components/auth/account-nav';
 import { getCurrentUser } from '@/auth/current-user';
@@ -104,12 +105,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   Prices and availability are observed from providers and can change. Nothing here
                   is a booking.
                 </p>
-                <nav aria-label="Legal">
-                  <ul className="text-muted flex gap-5 text-sm">
+                <nav aria-label="Footer">
+                  <ul className="text-muted flex flex-wrap gap-x-5 text-sm">
+                    <li>
+                      <Link
+                        href="/#how-it-works"
+                        className="hover:text-text inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                      >
+                        About
+                      </Link>
+                    </li>
                     <li>
                       <a
                         href="/privacy"
-                        className="hover:text-text underline-offset-4 hover:underline"
+                        className="hover:text-text inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                       >
                         Privacy
                       </a>
@@ -117,18 +126,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <li>
                       <a
                         href="/terms"
-                        className="hover:text-text underline-offset-4 hover:underline"
+                        className="hover:text-text inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                       >
                         Terms
                       </a>
                     </li>
                     <li>
-                      <CookieSettingsButton className="hover:text-text min-h-6 underline-offset-4 hover:underline" />
+                      <CookieSettingsButton className="hover:text-text inline-flex min-h-11 items-center underline-offset-4 hover:underline" />
                     </li>
                     <li>
                       <a
                         href="/status"
-                        className="hover:text-text underline-offset-4 hover:underline"
+                        className="hover:text-text inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                       >
                         Status
                       </a>

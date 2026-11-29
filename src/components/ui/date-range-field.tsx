@@ -271,7 +271,7 @@ export function DateRangeField({
                  * a 36px button in a 44px input.
                  */
                 bare ? 'top-1/2 right-0 -translate-y-1/2' : 'top-[1.875rem] right-1',
-                'size-9 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                'size-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                 'data-[state=open]:text-text',
               )}
             >

@@ -29,7 +29,7 @@ describe('the cookie banner', () => {
 
     const region = screen.getByRole('region', { name: 'Cookies' });
     expect(region).toHaveTextContent(
-      'We use one partner script (Travelpayouts) to track bookings made through our links. No ads profile is built by us.',
+      'One partner script (Travelpayouts) tracks bookings made through our links. We build no ads profile.',
     );
 
     const accept = within(region).getByRole('button', { name: 'Accept' });

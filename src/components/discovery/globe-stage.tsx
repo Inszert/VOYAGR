@@ -3393,7 +3393,7 @@ export function GlobeStage({
 
   /** Every control on the globe wears the same pane of glass. */
   const controlClass =
-    'voyagr-panel text-stage-ink ease-standard duration-quick grid size-10 place-items-center rounded-(--radius-control) transition-colors hover:text-(--color-stage-accent)';
+    'voyagr-panel text-stage-ink ease-standard duration-quick grid size-11 place-items-center rounded-(--radius-control) transition-colors hover:text-(--color-stage-accent)';
 
   return (
     <div
@@ -3499,7 +3499,9 @@ export function GlobeStage({
             role="group"
             aria-label="Globe controls"
             data-globe-overlay
-            className="stage-scope absolute top-4 right-4 z-[5] flex flex-col gap-2"
+            // On a phone the controls ride the middle of the globe's own box, not its top edge, so
+            // they are never under the sticky header however the page is scrolled.
+            className="stage-scope absolute top-4 right-4 z-[5] flex flex-col gap-2 max-sm:top-1/2 max-sm:right-2 max-sm:-translate-y-1/2"
           >
             {selectedCountry ? (
               <a href={clearHref} title="Show the whole world" className={controlClass}>
@@ -3522,7 +3524,7 @@ export function GlobeStage({
               <button
                 type="button"
                 onClick={() => zoom(0.8)}
-                className="text-stage-ink ease-standard duration-quick grid size-10 place-items-center transition-colors hover:text-(--color-stage-accent)"
+                className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
               >
                 <Icon name="plus" size={1.05} />
                 <span className="sr-only">Zoom in</span>
@@ -3531,7 +3533,7 @@ export function GlobeStage({
               <button
                 type="button"
                 onClick={() => zoom(-0.8)}
-                className="text-stage-ink ease-standard duration-quick grid size-10 place-items-center transition-colors hover:text-(--color-stage-accent)"
+                className="text-stage-ink ease-standard duration-quick grid size-11 place-items-center transition-colors hover:text-(--color-stage-accent)"
               >
                 <Icon name="minus" size={1.05} />
                 <span className="sr-only">Zoom out</span>
@@ -3573,7 +3575,7 @@ export function GlobeStage({
                 aria-pressed={projection === kind}
                 onClick={() => setProjection(kind)}
                 className={cn(
-                  'ease-standard duration-quick rounded-(--radius-pill) px-3.5 py-1.5 text-xs font-semibold transition-colors max-lg:min-h-11 max-lg:min-w-11',
+                  'ease-standard duration-quick rounded-(--radius-pill) px-3.5 py-1.5 text-xs font-semibold transition-colors min-h-11 min-w-11',
                   projection === kind ? 'voyagr-cta' : 'text-stage-ink-muted hover:text-stage-ink',
                 )}
               >

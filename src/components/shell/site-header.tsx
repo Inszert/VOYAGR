@@ -109,7 +109,7 @@ export function SiteHeader({
       */}
       <div className="text-text mx-auto flex h-14 w-full max-w-[1216px] items-center justify-between gap-3 px-4 sm:px-5 lg:h-[72px] lg:gap-4 lg:px-12">
         {/* `-my-2 py-2`: a taller target, in the same visual position. */}
-        <Link href="/" className="group -my-2 flex shrink-0 items-center gap-2.5 py-2">
+        <Link href="/" className="group flex min-h-11 shrink-0 items-center gap-2.5">
           {/*
             The mark: a four-pointed star, which is what a compass rose and
             a distant sun have in common. Drawn rather than imported, at the
@@ -139,7 +139,7 @@ export function SiteHeader({
                 href={item.href}
                 aria-current={current ? 'page' : undefined}
                 className={cn(
-                  'ease-standard duration-quick relative px-3 py-2 transition-colors',
+                  'ease-standard duration-quick relative inline-flex min-h-11 items-center px-3 transition-colors',
                   // The rule under the current page is decoration on top of
                   // `aria-current`, which is what actually says where you
                   // are; the weight change carries it for anyone who cannot
