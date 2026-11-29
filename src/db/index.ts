@@ -2,6 +2,7 @@ import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
 import { boundRepositories } from './bounded';
 import { guardHomeRoutes } from './home-route-guard';
+import { localFileAllowed, withLocalFile } from './local-file';
 import { createMemoryRepositories } from './memory';
 import { createPostgresRepositories } from './postgres';
 import type { Repositories } from './repository';
@@ -87,6 +88,21 @@ export async function probeDatabaseOnce(): Promise<void> {
   }
 }
 
+/**
+ * The in-memory repositories, with a local file behind them in development only.
+ *
+ * Development without a database keeps what it fetched (Kiwi offers, hotel results) in
+ * `.local-data/` so a restart does not lose it. Tests and production get plain memory: a test
+ * never touches the disk, and production never writes a local file.
+ */
+function memoryRepositories(): Repositories {
+  const memory = createMemoryRepositories();
+  if (!localFileAllowed(getEnv())) return guardHomeRoutes(memory);
+  const local = withLocalFile(memory);
+  process.once('exit', () => local.flush());
+  return guardHomeRoutes(local.repos);
+}
+
 export function getRepositories(): Repositories {
   if (!globalThis.__voyagrRepositories) {
     const env = getEnv();
@@ -98,7 +114,7 @@ export function getRepositories(): Repositories {
         ...(localFallbackAllowed()
           ? {
               fallback: () => {
-                const memory = guardHomeRoutes(createMemoryRepositories());
+                const memory = memoryRepositories();
                 globalThis.__voyagrRepositories = memory;
                 return memory;
               },
@@ -110,7 +126,7 @@ export function getRepositories(): Repositories {
           : {}),
       });
     } else {
-      built = guardHomeRoutes(createMemoryRepositories());
+      built = memoryRepositories();
       // Said plainly on every boot. Silently running on memory in something
       // that looks like production is how data disappears without anyone
       // noticing until it matters.
