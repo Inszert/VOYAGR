@@ -38,6 +38,18 @@ export interface RailCard {
   readonly image?: DestinationImage | null;
 }
 
+/** One country in Anywhere's first step, already priced and formatted on the server. */
+export interface CountryRow {
+  readonly adm0: string;
+  readonly name: string;
+  /** Formatted from `Money` on the server, e.g. "EUR 401.00". */
+  readonly priceLabel: string;
+  /** How many airports there had a price. */
+  readonly places: number;
+  /** Sets country=<adm0> and keeps the rest of the search. */
+  readonly href: string;
+}
+
 export interface DestinationRailProps {
   cards: readonly RailCard[];
   /** How many destinations there are before narrowing to a country. */
@@ -64,6 +76,8 @@ export interface DestinationRailProps {
   controls?: React.ReactNode;
   /** Anywhere was searched and no country is chosen yet: say what to do next. */
   awaitingCountry?: boolean;
+  /** With `awaitingCountry`: the countries, cheapest first. */
+  countryRows?: readonly CountryRow[];
   /** A search was submitted with no destination: say what to fill in, rather than nothing. */
   needsDestination?: boolean;
   /** Where "see them all" goes, when this is a trimmed view. */
@@ -201,6 +215,7 @@ export function DestinationRail({
   controls,
   viewAllHref,
   awaitingCountry = false,
+  countryRows = [],
   needsDestination = false,
 }: DestinationRailProps) {
   const credited = cards.filter(
@@ -334,10 +349,40 @@ export function DestinationRail({
         </div>
 
         {awaitingCountry ? (
-          <p role="status" className="text-ink text-[14px]">
-            Anywhere is a lot of places. Choose a country above and we will price its airports, then
-            you pick one.
-          </p>
+          countryRows.length > 0 ? (
+            <ol
+              aria-label="Countries, cheapest first"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {countryRows.map((row) => (
+                <li
+                  key={row.adm0}
+                  className="bg-panel border-hairline flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <h3 className="text-text truncate text-[17px] leading-tight">{row.name}</h3>
+                    <p className="text-muted mt-0.5 text-[13px] tabular-nums">
+                      <span>from </span>
+                      <span className="text-text font-medium">{row.priceLabel}</span>
+                      {' \u00b7 '}
+                      {row.places} {row.places === 1 ? 'place' : 'places'}
+                    </p>
+                  </div>
+                  <a
+                    href={row.href}
+                    className="border-hairline text-text focus-visible:outline-accent-ink inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-(--radius-pill) border px-4 text-[14px] hover:border-(--color-accent-ink)"
+                  >
+                    See places <span className="sr-only">in {row.name}</span>
+                    <Icon name="arrow-right" size={1} className="size-[14px]" />
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p role="status" className="text-ink text-[14px]">
+              No prices for countries yet. Search a place to fetch some.
+            </p>
+          )
         ) : null}
 
         {needsDestination ? (

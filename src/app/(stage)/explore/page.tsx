@@ -31,7 +31,14 @@ import { findHubSaving } from '@/search/hub-saving';
 import { SearchResults } from '@/components/search/search-results';
 import { BestOptionsBlock } from '@/components/search/best-options-block';
 import { BEST_OPTIONS_BUDGET_MS, type BestOptionsLoad } from '@/search/best-options-loader';
-import { bestOptionsAvailable, loadBestOptionsForPage } from '@/search/best-options-runtime';
+import {
+  bestOptionsAvailable,
+  loadBestOptionsForPage,
+  loadCountryPricesForPage,
+} from '@/search/best-options-runtime';
+import type { CountryPricesLoad } from '@/search/country-prices';
+import { findCountryByIso2 } from '@/discovery/countries';
+import type { CountryRow } from '@/components/discovery/destination-rail';
 import { WhatToDo } from '@/components/search/what-to-do';
 import { FlexDatesSection, loadFlexForTrip } from '@/components/search/flex-dates-section';
 import { loadExploreFlex } from '@/search/explore-flex';
@@ -216,72 +223,111 @@ export default async function ExplorePage({
           currency: page.profile.maxBudget.currency,
         }
       : null;
-  const [imagesRead, stayLinks, planTrips, hubSaving, flexRead, bestOptions] = await Promise.all([
-    withDeadlineOr(
-      resolveImagery(stage.cards.map((card) => card.point.destination)),
-      EXTRAS_BUDGET_MS,
-      'imagery',
-      new Map<string, never>(),
-    ).then((read) => read.value),
-    // Only trips with no priced stay get one; see `loadStayLinksForTrips`.
-    page.outcome
-      ? withDeadlineOr(
-          getActiveDataSource().then((source) =>
-            loadStayLinksForTrips(
-              [...page.outcome!.results, ...page.outcome!.nearMisses].map((trip) => trip.candidate),
-              source.effective,
+  // Anywhere with no country: stored prices first, then live within the loader's own cap.
+  const countryRequest =
+    page.awaitingCountry && page.profile && bestOptionsAvailable(page.dataSource.effective)
+      ? {
+          origins: page.profile.origins,
+          earliestDeparture: page.profile.earliestDeparture,
+          latestReturn: page.profile.latestReturn,
+          minNights: page.profile.minNights,
+          maxNights: page.profile.maxNights,
+          passengers: page.profile.passengers,
+          currency: page.profile.maxBudget.currency,
+        }
+      : null;
+  const [imagesRead, stayLinks, planTrips, hubSaving, flexRead, bestOptions, countryLoad] =
+    await Promise.all([
+      withDeadlineOr(
+        resolveImagery(stage.cards.map((card) => card.point.destination)),
+        EXTRAS_BUDGET_MS,
+        'imagery',
+        new Map<string, never>(),
+      ).then((read) => read.value),
+      // Only trips with no priced stay get one; see `loadStayLinksForTrips`.
+      page.outcome
+        ? withDeadlineOr(
+            getActiveDataSource().then((source) =>
+              loadStayLinksForTrips(
+                [...page.outcome!.results, ...page.outcome!.nearMisses].map(
+                  (trip) => trip.candidate,
+                ),
+                source.effective,
+              ),
             ),
-          ),
-          EXTRAS_BUDGET_MS,
-          'stay links',
-          undefined,
-        ).then((read) => read.value)
-      : Promise.resolve(undefined),
-    // "Add to my plan" is offered only to somebody signed in, with their own trips to choose from.
-    page.outcome
-      ? withDeadlineOr(
-          getCurrentUser().then(async (user) =>
-            user
-              ? (await getRepositories().trips.listForUser(user.id)).map((trip) => ({
-                  id: trip.id,
-                  name: trip.name,
-                }))
-              : null,
-          ),
-          EXTRAS_BUDGET_MS,
-          'trips',
-          null,
-        ).then((read) => read.value)
-      : Promise.resolve(null),
-    // A cheaper nearby airport, from stored prices only: this render never asks the MCP.
-    topTrip
-      ? withDeadlineOr(
-          findHubSaving({
-            origin: topTrip.origin,
-            destination: topTrip.destination,
-            departureDate: topTrip.dates.departureDate,
-            returnDate: topTrip.dates.returnDate,
-            adults: topTrip.passengers,
-            currency: topTrip.flight.price.currency,
-            requestedFlightMinor: topTrip.flight.price.amount,
-            offers: getRepositories().kiwiOffers,
-          }),
-          EXTRAS_BUDGET_MS,
-          'hub saving',
-          null,
-        ).then((read) => read.value)
-      : Promise.resolve(null),
-    // Month prices: stored only, bounded, and at most one line when any is missing.
-    loadExploreFlex(strip ? () => loadFlexForTrip(strip, { storedOnly: true }) : null),
-    bestRequest
-      ? withDeadlineOr<BestOptionsLoad | null>(
-          loadBestOptionsForPage(bestRequest),
-          BEST_OPTIONS_BUDGET_MS + 500,
-          'best options',
-          null,
-        ).then((read) => read.value)
-      : Promise.resolve<BestOptionsLoad | null>(null),
-  ]);
+            EXTRAS_BUDGET_MS,
+            'stay links',
+            undefined,
+          ).then((read) => read.value)
+        : Promise.resolve(undefined),
+      // "Add to my plan" is offered only to somebody signed in, with their own trips to choose from.
+      page.outcome
+        ? withDeadlineOr(
+            getCurrentUser().then(async (user) =>
+              user
+                ? (await getRepositories().trips.listForUser(user.id)).map((trip) => ({
+                    id: trip.id,
+                    name: trip.name,
+                  }))
+                : null,
+            ),
+            EXTRAS_BUDGET_MS,
+            'trips',
+            null,
+          ).then((read) => read.value)
+        : Promise.resolve(null),
+      // A cheaper nearby airport, from stored prices only: this render never asks the MCP.
+      topTrip
+        ? withDeadlineOr(
+            findHubSaving({
+              origin: topTrip.origin,
+              destination: topTrip.destination,
+              departureDate: topTrip.dates.departureDate,
+              returnDate: topTrip.dates.returnDate,
+              adults: topTrip.passengers,
+              currency: topTrip.flight.price.currency,
+              requestedFlightMinor: topTrip.flight.price.amount,
+              offers: getRepositories().kiwiOffers,
+            }),
+            EXTRAS_BUDGET_MS,
+            'hub saving',
+            null,
+          ).then((read) => read.value)
+        : Promise.resolve(null),
+      // Month prices: stored only, bounded, and at most one line when any is missing.
+      loadExploreFlex(strip ? () => loadFlexForTrip(strip, { storedOnly: true }) : null),
+      bestRequest
+        ? withDeadlineOr<BestOptionsLoad | null>(
+            loadBestOptionsForPage(bestRequest),
+            BEST_OPTIONS_BUDGET_MS + 500,
+            'best options',
+            null,
+          ).then((read) => read.value)
+        : Promise.resolve<BestOptionsLoad | null>(null),
+      countryRequest
+        ? withDeadlineOr<CountryPricesLoad | null>(
+            loadCountryPricesForPage(
+              countryRequest,
+              page.countryPrices.map((row) => row.cheapest),
+            ),
+            BEST_OPTIONS_BUDGET_MS + 500,
+            'country prices',
+            null,
+          ).then((read) => read.value)
+        : Promise.resolve<CountryPricesLoad | null>(null),
+    ]);
+  const countryRows: CountryRow[] = [];
+  for (const row of countryLoad?.countries ?? page.countryPrices) {
+    const country = findCountryByIso2(row.country);
+    if (!country) continue;
+    countryRows.push({
+      adm0: country.adm0,
+      name: country.name,
+      priceLabel: format(row.cheapest.total),
+      places: row.airports,
+      href: `/explore?${withQuery(values, { country: country.adm0 })}`,
+    });
+  }
   const images = imagesRead;
   const query = new URLSearchParams(
     Object.entries(values).filter(
@@ -721,6 +767,7 @@ export default async function ExplorePage({
       ) : (
         <DestinationRail
           awaitingCountry={page.awaitingCountry}
+          countryRows={countryRows}
           needsDestination={
             wasSubmitted(values) && !page.outcome && !(values.destinations ?? '').trim()
           }

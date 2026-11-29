@@ -51,6 +51,7 @@ vi.mock('@/discovery/load-stage', async (importOriginal) => ({
     carry: {},
     mode: 'price',
     awaitingCountry: false,
+    countryPrices: [],
     assumptions: null,
     pricesLoading: false,
     stage: {

@@ -149,7 +149,49 @@ describe('DestinationRail', () => {
     );
   });
 
-  it('asks for a country when Anywhere was searched and none is chosen', () => {
+  it('lists the countries in the order given, each linking to its country', () => {
+    const rows = [
+      {
+        adm0: 'HUN',
+        name: 'Hungary',
+        priceLabel: 'EUR 120.00',
+        places: 2,
+        href: '/explore?country=HUN&passengers=1',
+      },
+      {
+        adm0: 'TUR',
+        name: 'Turkey',
+        priceLabel: 'EUR 401.00',
+        places: 1,
+        href: '/explore?country=TUR&passengers=1',
+      },
+    ];
+    render(
+      <DestinationRail
+        cards={[]}
+        totalCount={0}
+        mode="cheapest"
+        provenance="mock"
+        awaitingCountry
+        countryRows={rows}
+      />,
+    );
+
+    const list = screen.getByRole('list', { name: /Countries, cheapest first/ });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Hungary');
+    expect(items[0]).toHaveTextContent('from EUR 120.00');
+    expect(items[0]).toHaveTextContent('2 places');
+    expect(items[1]).toHaveTextContent('1 place');
+    expect(screen.getByRole('link', { name: /See places in Turkey/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('country=TUR'),
+    );
+    expect(screen.queryByText(/Anywhere is a lot of places/)).toBeNull();
+  });
+
+  it('says plainly that there are no country prices yet', () => {
     render(
       <DestinationRail
         cards={[]}
@@ -160,7 +202,10 @@ describe('DestinationRail', () => {
       />,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('Choose a country');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No prices for countries yet. Search a place to fetch some.',
+    );
+    expect(screen.queryByText(/Anywhere is a lot of places/)).toBeNull();
     expect(screen.queryByText(/Prices are not loaded yet/)).toBeNull();
   });
 
