@@ -70,7 +70,7 @@ const log = getLogger('discovery.load-stage');
  * provider does. When it runs out the page renders with an honest notice
  * instead of waiting on what is still in flight.
  */
-export const STAGE_BUDGET_MS = 4000;
+export const STAGE_BUDGET_MS = 15000;
 
 export type StageAction = '/' | '/explore';
 
