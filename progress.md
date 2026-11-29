@@ -636,3 +636,5 @@ disclosure under the list. Presentation only; no provider or search change.
   unchanged.
 
 - Stored prices now feed every page (owner-reported: Anywhere and Popular were empty after Explore had priced trips). A live best-options answer is also stored under each real pair (`storeRealPairs`); `KiwiOffersRepository.listForOrigins` reads them back (memory and parameterised Postgres); Anywhere's country list and "Popular right now" (when no snapshot exists) are built from those rows for the origins, with no provider call; the recommendation build asks again on a server error (`KIWI_ANSWER_ATTEMPTS`) and its default origin is KSC. Needs a production check: open Explore for AYT,MLA, then Anywhere and the home page.
+
+- Destination page: a "Flights from Košice and Budapest" section reads the stored rows for this place (KSC and BUD, the default August 2027 window, 1 traveller, EUR) with no provider call: one row per pair, cheapest first, with origin name and code, dates, nights, "€N total for 1 traveller", "Checked N h ago" and a "Compare dates" link to Explore; with no rows it says "No stored flights to this place yet. Search it to fetch them." with a link.

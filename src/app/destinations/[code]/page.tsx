@@ -43,6 +43,10 @@ import { loadThingsToDo, parseKind, type ThingsToDoOutcome } from '@/discovery/t
 import { getCurrentUser } from '@/auth/current-user';
 import { saveSearchAction } from '@/app/actions/watches';
 import { getRepositories } from '@/db';
+import { StoredFlights } from '@/components/destination/stored-flights';
+import { loadStoredFlightsTo } from '@/search/stored-flights-to';
+import { searchFormDefaults } from '@/search/form-defaults';
+import { resolveDestinationNames } from '@/search/destination-names';
 import type { ThingKind } from '@/providers/types';
 
 /**
@@ -260,6 +264,30 @@ export default async function DestinationPage({ params, searchParams }: PageProp
       ? formatWhole(stored.price)
       : null;
   const flightsAgeMs = ownDates?.price ? (flexData?.ageMs ?? null) : (stored?.ageMs ?? null);
+  /*
+   * Every stored flight to this place from the default origins and the default August window, the
+   * same rows Popular reads. One traveller, EUR. Read from the store; no provider is asked.
+   */
+  const defaults = searchFormDefaults(today);
+  const storedOrigins = (defaults.origins ?? 'KSC,BUD').split(',').map((c) => c.trim());
+  const storedRows = await loadStoredFlightsTo(getRepositories().kiwiOffers, {
+    destination,
+    origins: storedOrigins,
+    earliestDeparture: defaults.earliestDeparture ?? defaults.departureDate ?? today,
+    latestReturn: defaults.latestReturn ?? defaults.returnDate ?? today,
+    passengers: 1,
+    currency: 'EUR',
+    nowMs: Date.parse(new Date().toISOString()),
+  });
+  const originNames = resolveDestinationNames(storedOrigins);
+  const storedOriginsLabel = storedOrigins.map((c) => originNames[c] ?? c).join(' and ');
+  const storedHref = (row: { origin: string; departureDate: string; returnDate: string } | null) =>
+    `/explore?${new URLSearchParams({
+      ...defaults,
+      origins: row ? row.origin : storedOrigins.join(','),
+      destinations: destination,
+      ...(row ? { departureDate: row.departureDate, returnDate: row.returnDate } : {}),
+    }).toString()}`;
   const exclusions = describeExclusions(
     costCoverage([{ category: 'hotel' }, { category: 'transfer' }]).excluded,
   );
@@ -286,6 +314,7 @@ export default async function DestinationPage({ params, searchParams }: PageProp
 
   const sections: SectionBarItem[] = [
     { id: 'overview', label: 'Overview' },
+    { id: 'flights', label: 'Flights' },
     ...(flex && hrefTemplate ? [{ id: 'dates', label: 'Dates' }] : []),
     ...(detail.weather.length > 0 ? [{ id: 'weather', label: 'Weather' }] : []),
     { id: 'things', label: 'Things to do', late: true },
@@ -322,6 +351,15 @@ export default async function DestinationPage({ params, searchParams }: PageProp
       <Container size="wide" className="py-12 md:py-16">
         <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_24rem] xl:gap-16">
           <div className="order-2 flex min-w-0 flex-col gap-12 md:gap-20 lg:order-1">
+            <div id="flights" className="voyagr-anchor">
+              <StoredFlights
+                placeName={place.name}
+                rows={storedRows}
+                originsLabel={storedOriginsLabel}
+                hrefFor={storedHref}
+              />
+            </div>
+
             {flex && hrefTemplate ? (
               <div id="dates" className="voyagr-anchor">
                 <FlexDatesSection
