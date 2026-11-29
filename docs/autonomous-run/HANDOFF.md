@@ -89,3 +89,39 @@ Read this first. Branch `fix/prod-kiwi-prices` (from `510b0a7`, which is already
 - `npm run dev` on this machine uses memory when the database is unreachable, and says so on the page.
 - `.env` on this machine: please remove or fix any duplicate or legacy `FLIGHT_PROVIDER` line (not read by
   the agents).
+
+## Status 2026-11-29: real prices, airports, multi-place search, redesign (branch feat/real-prices-airports-explore, not pushed)
+
+### Verified on the final head (b3e8461 and later)
+
+- `npx tsc --noEmit`: exit 0. `npm run lint`: exit 0. `npx prettier --check src tests scripts docs`: all files formatted (owner files excluded).
+- Unit tests: 297 files, 3369 passed, 3 skipped.
+- Production build with `FLIGHT_PROVIDER=kiwi-mcp`: exit 0.
+- Full end-to-end suite at 4 workers on the final code: 301 passed, 0 failed, 1 skipped.
+- Real Kiwi and page checks (local): VIE to AYT rendered prices; VIE to Anywhere asks for a country; MLA search renders after the background search (1.5 s warm); best-options page 9 priced rows, 4.6 to 6.4 s cold; unknown airport code is a field error and makes no call; reviewer browser pass: best options first, unpriced rows greyed, blank To message, back and reload restore results.
+
+### Not verified (exact steps for you)
+
+1. **Railway database (N10 item 2).** The tables kiwi_offers, travel_watches and provider_requests are missing in production while migrations say applied. I could not read the web service's variables: the permission check blocked it, because the values include secrets. Please do this in Railway (names only, read-only): on the database the web service's DATABASE_URL reaches, run `SELECT current_database(), current_schema();`, `SELECT name FROM schema_migrations;`, `SELECT to_regclass('public.kiwi_offers');`. Compare the same for the worker. If `to_regclass` is null on the database the app uses, the schema must be applied there (this writes to production, so it needs your yes).
+2. **Lighthouse (N10 item 3).** Not measured: the permission check blocked running the Lighthouse tool. To measure: run the production build, start it on a free port, and run `npx lighthouse <url> --form-factor=mobile --only-categories=performance`.
+3. **Per-person price.** Two real Kiwi calls for VIE to LIS, 15 Dec to 20 Dec: cheapest €171 for one adult, €367 for two. That fits a total for all passengers, which is what the code assumes. Please confirm one quote on Kiwi's own site with two adults.
+4. **Stays choice.** The front page no longer offers Hotels or Flights-plus-Hotels. The Stays link in the navigation still leads to it. Decide whether the front page should bring the choice back.
+5. **Contact.** The footer has no contact address. Send me the address and I will add it.
+6. **Cookie card below 1280 px.** It sits below the fold, after the footer, so a first-time visitor on a small screen has to scroll to see it. Nothing is tracked until Accept.
+7. **Shared budget on Railway.** The Redis path of the window budget is tested with a fake store only. Check the `voyagr:budget:*` keys appear in Redis after a search.
+8. **Background refresh of the month calendar.** Not built: months not stored are filled only when the calendar or the destination page is opened.
+
+### Decisions made (details in DECISIONS.md)
+
+- Below 640 px a priced globe chip shows only its price; the name appears on focus or tap. Priced chips are never hidden by the label layout.
+- Below 1280 px the cookie card is in the page flow after the footer, not fixed to the screen.
+- The Kiwi call shape for several origins is one call per origin with a comma list of destinations and one_for_city; a comma list of origins mixes airports within one trip.
+- A bad airport code is a field error and makes no call.
+
+### Railway steps (unchanged from 5d02000)
+
+- FLIGHT_PROVIDER=kiwi-mcp on web and worker (not a legacy value).
+- DISCOVERY_REFRESH_ENABLED=false until the budget is confirmed shared.
+- KIWI_MCP_DAILY_BUDGET=200 (web), KIWI_REFRESH_DAILY_BUDGET=60 (worker), DB_QUERY_TIMEOUT_MS=3000.
+- LOCAL_MODE must not be set in production.
+- Deploy to main only after your yes. Nothing from this branch has been pushed.
