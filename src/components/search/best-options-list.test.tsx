@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { money } from '@/core/money';
 import type { PricedCandidate } from '@/core/best-options';
@@ -167,5 +167,74 @@ describe('BestOptionsList', () => {
     expect(screen.getAllByRole('list').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { pressed: false }).length).toBe(4);
     expect(screen.getByText('Photograph credits')).toBeInTheDocument();
+  });
+
+  it('says each state in words with its own icon: priced flight, checking, no price yet', () => {
+    setup({ checkingOrigins: ['KSC'] });
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]!).getByText('Priced flight')).toBeInTheDocument();
+    expect(within(rows[3]!).getByText('Checking')).toBeInTheDocument();
+    cleanup();
+    setup();
+    expect(
+      within(screen.getAllByRole('listitem')[3]!).getByText('No price yet'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows airline, times, stops, nights, per person and total when the offer states them', () => {
+    setup({
+      candidates: [
+        cand('BTS', 'AGH', 31000, {
+          carrier: 'FR',
+          outboundDeparts: '07:30',
+          outboundArrives: '09:45',
+          returnDeparts: '15:20',
+          returnArrives: '17:30',
+          returnFrom: 'AGH',
+          stops: 1,
+        }),
+      ],
+      pairs: [],
+    });
+    const row = screen.getAllByRole('listitem')[0]!;
+    expect(row).toHaveTextContent('Airline FR');
+    expect(row).toHaveTextContent('Out 07:30 to 09:45');
+    expect(row).toHaveTextContent('Back 15:20 to 17:30');
+    expect(row).toHaveTextContent('1 stop');
+    expect(row).toHaveTextContent('7 nights');
+    expect(row).toHaveTextContent('€155.00 per person');
+    expect(row).toHaveTextContent('€310.00 total');
+    expect(row).toHaveTextContent('BTS → AGH · back to BTS');
+  });
+
+  it('says the return airport is not stated only when the offer has none', () => {
+    setup({ candidates: [cand('BTS', 'AGH', 31000)], pairs: [] });
+    expect(screen.getByText('BTS → AGH · return airport not stated')).toBeVisible();
+  });
+
+  it('lets one row return from another airport, and only that row', async () => {
+    const { onSelect } = setup({
+      returnAirports: [
+        { value: 'AGH', label: 'Angelholm (AGH)' },
+        { value: 'CPH', label: 'Copenhagen (CPH)' },
+      ],
+      candidates: [
+        cand('BTS', 'AGH', 31000, { returnFrom: 'AGH' }),
+        cand('VIE', 'AGH', 41000, { returnFrom: 'AGH' }),
+      ],
+      pairs: [],
+    });
+    const first = screen.getAllByRole('listitem')[0]!;
+    await userEvent.click(
+      within(first).getByRole('button', { name: 'Return from somewhere else' }),
+    );
+    await userEvent.selectOptions(
+      within(first).getByLabelText('Return airport for BTS to AGH'),
+      'CPH',
+    );
+    expect(first).toHaveTextContent('BTS → AGH · back from CPH to BTS');
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('VIE → AGH · back to VIE');
+    await userEvent.click(within(first).getByRole('button', { name: /BTS to AGH/ }));
+    expect(onSelect).toHaveBeenCalledWith({ origin: 'BTS', destination: 'AGH', returnFrom: 'CPH' });
   });
 });

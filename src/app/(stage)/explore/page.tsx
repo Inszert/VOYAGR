@@ -29,6 +29,7 @@ import { stageNoticeText } from '@/discovery/stage-notice';
 import { withDeadlineOr } from '@/lib/deadline';
 import { findHubSaving } from '@/search/hub-saving';
 import { SearchResults } from '@/components/search/search-results';
+import { returnAirportOptions } from '@/search/return-airport-options';
 import { BestOptionsBlock } from '@/components/search/best-options-block';
 import { BEST_OPTIONS_BUDGET_MS, type BestOptionsLoad } from '@/search/best-options-loader';
 import {
@@ -485,6 +486,10 @@ export default async function ExplorePage({
                 now={bestOptions.now}
                 query={query}
                 summary={bestOptions.summary}
+                checkingOrigins={bestOptions.checkingOrigins}
+                returnAirports={returnAirportOptions(
+                  bestOptions.pairs.flatMap((pair) => [pair.origin, pair.destination]),
+                )}
                 places={Object.fromEntries(
                   stage.cards.map((card) => {
                     const image = images.get(card.point.destination) ?? null;

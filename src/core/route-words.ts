@@ -18,6 +18,8 @@ export interface RouteWordsInput {
   returnFrom?: string | null;
   /** True for a one-way fare: there is no way back to name. */
   oneWay?: boolean;
+  /** Where the way back lands, when it is worth saying ("back to BTS"). Usually the origin. */
+  backTo?: string | null;
   /** Optional city names by airport code, for "Antalya (AYT)". */
   names?: Readonly<Record<string, string>>;
 }
@@ -48,8 +50,13 @@ export function describeRoute(input: RouteWordsInput): RouteWords {
 
   let tail: string;
   if (input.oneWay) tail = 'one way, no return';
-  else if (back) tail = `back from ${place(back, names)}`;
-  else tail = 'return airport not stated';
+  else if (back) {
+    const to = input.backTo?.trim();
+    const same = back.toUpperCase() === input.destination.trim().toUpperCase();
+    if (to && same) tail = `back to ${place(to, names)}`;
+    else if (to) tail = `back from ${place(back, names)} to ${place(to, names)}`;
+    else tail = `back from ${place(back, names)}`;
+  } else tail = 'return airport not stated';
 
   const storage: RouteStorage = isHomeAirport(input.origin) ? 'stored' : 'live';
   return {

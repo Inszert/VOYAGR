@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Button, Media, Select } from '@/components/ui';
+import { Button, Icon, Media, Select, type IconName } from '@/components/ui';
 import {
   BEST_OPTIONS_SORTS,
   NO_PRICE_YET,
@@ -66,6 +66,10 @@ export interface BestOptionsListProps {
   limit?: number;
   /** The pair the page is showing, if any. */
   selected?: PairRef | null;
+  /** Origins whose price check has not answered yet: their unpriced rows say "Checking". */
+  checkingOrigins?: readonly string[];
+  /** Airports offered by "Return from somewhere else". Without them the control is not shown. */
+  returnAirports?: readonly { value: string; label: string }[];
 }
 
 export function BestOptionsList({
@@ -78,6 +82,8 @@ export function BestOptionsList({
   limit = 10,
   selected = null,
   places = {},
+  checkingOrigins = [],
+  returnAirports = [],
 }: BestOptionsListProps) {
   const [sort, setSort] = React.useState<BestOptionsSort>(initialSort);
   const [all, setAll] = React.useState(false);
@@ -125,6 +131,8 @@ export function BestOptionsList({
               onSelect={onSelect}
               compareHref={compareHref}
               place={places[row.destination]}
+              checking={!row.priced && checkingOrigins.includes(row.origin)}
+              returnAirports={returnAirports}
             />
           ))}
         </ul>
@@ -170,19 +178,43 @@ export function BestOptionsList({
   );
 }
 
-/** A tier is a shape and a word; the colour is the third signal, never the only one. */
+/**
+ * One state, one icon, one word, one calm colour. The icon is decoration: the word beside it is the
+ * signal. A plane is a priced flight, a clock is a check in progress, a dash is no price yet.
+ */
+type RowState = 'priced' | 'checking' | 'none';
+
+const STATE: Record<RowState, { icon: IconName | null; word: string }> = {
+  priced: { icon: 'plane', word: 'Priced flight' },
+  checking: { icon: 'clock', word: 'Checking' },
+  none: { icon: null, word: 'No price yet' },
+};
+
+function StateTag({ state }: { state: RowState }) {
+  const { icon, word } = STATE[state];
+  return (
+    <span
+      data-state={state}
+      className="text-tint-ink inline-flex items-center gap-1.5 text-xs font-medium"
+    >
+      {icon ? (
+        <Icon name={icon} size={1.1} />
+      ) : (
+        <span aria-hidden="true" className="inline-block h-px w-3 bg-current" />
+      )}
+      {word}
+    </span>
+  );
+}
+
+/** A tier is a word in a quiet chip; its place in the list says the rest. */
 function TierTag({ tier, label }: { tier: PriceTier; label: string }) {
   return (
     <span
       data-tier={tier}
-      className="bg-surface-sunken inline-flex items-center gap-1.5 rounded-(--radius-pill) px-2.5 py-1 text-xs font-semibold"
+      className="bg-surface-sunken text-ink-muted inline-flex items-center rounded-(--radius-pill) px-2.5 py-1 text-xs font-medium"
     >
-      <span
-        aria-hidden="true"
-        className="voyagr-legend-shape"
-        style={{ background: 'var(--chip-tier)' }}
-      />
-      <span style={{ color: 'var(--chip-tier)' }}>{label}</span>
+      {label}
     </span>
   );
 }
@@ -205,40 +237,12 @@ function Includes({ transferIncluded }: { transferIncluded: boolean }) {
           <span
             aria-hidden="true"
             className={
-              'size-1.5 rounded-full ' + (part.ok ? 'bg-positive-ink' : 'border-ink-muted border')
+              'size-1.5 rounded-full ' + (part.ok ? 'bg-ink-muted' : 'border-ink-muted border')
             }
           />
-          {part.name}{' '}
-          <span
-            className={part.ok ? 'text-positive-ink font-medium' : 'text-caution-ink font-medium'}
-          >
-            {part.tag}
-          </span>
+          {part.name} <span className="text-ink font-medium">{part.tag}</span>
         </span>
       ))}
-    </div>
-  );
-}
-
-/**
- * The route as a line: where from, one dot per stop, where to. Drawn for the eye; the same facts are
- * in the words beside it, so it is hidden from assistive technology rather than read twice.
- */
-function Timeline({ row }: { row: BestOptionRow }) {
-  const stops = row.stops ?? 0;
-  return (
-    <div aria-hidden="true" className="flex items-center gap-2">
-      <span className="text-ink text-sm font-semibold tabular-nums">{row.origin}</span>
-      <span className="flex min-w-8 flex-1 items-center">
-        <span className="bg-border-strong h-px flex-1" />
-        {Array.from({ length: Math.min(stops, 3) }, (_, index) => (
-          <span key={index} className="flex flex-1 items-center">
-            <span className="border-ink-muted bg-surface-raised size-2 rounded-full border" />
-            <span className="bg-border-strong h-px flex-1" />
-          </span>
-        ))}
-      </span>
-      <span className="text-ink text-sm font-semibold tabular-nums">{row.destination}</span>
     </div>
   );
 }
@@ -271,19 +275,16 @@ function Thumb({ row, place }: { row: BestOptionRow; place: PlacePhoto | undefin
         THUMB +
         ' bg-surface-sunken text-ink border-border flex items-center justify-center border text-xl font-semibold'
       }
-      style={
-        row.tier
-          ? {
-              color: 'var(--chip-tier)',
-              background: 'color-mix(in oklab, var(--chip-tier) 14%, transparent)',
-              borderColor: 'color-mix(in oklab, var(--chip-tier) 55%, transparent)',
-            }
-          : undefined
-      }
     >
       {city.charAt(0).toUpperCase()}
     </span>
   );
+}
+
+/** "07:30 to 10:45", or just the departure, or nothing: only what the offer states. */
+function timeSpan(from: string | null, to: string | null): string | null {
+  if (from && to) return `${from} to ${to}`;
+  return from;
 }
 
 function Row({
@@ -292,22 +293,39 @@ function Row({
   onSelect,
   compareHref,
   place,
+  checking,
+  returnAirports,
 }: {
   place: PlacePhoto | undefined;
   row: BestOptionRow;
   selected: boolean;
   onSelect: (pair: PairRef) => void;
   compareHref: (pair: PairRef) => string;
+  checking: boolean;
+  returnAirports: readonly { value: string; label: string }[];
 }) {
-  const pair = { origin: row.origin, destination: row.destination };
+  const [elsewhere, setElsewhere] = React.useState<string>('');
+  const [choosing, setChoosing] = React.useState(false);
+  const selectId = React.useId();
+
+  const pair: PairRef = {
+    origin: row.origin,
+    destination: row.destination,
+    ...(elsewhere ? { returnFrom: elsewhere } : {}),
+  };
   const route = `${row.origin} to ${row.destination}`;
+  const state: RowState = row.priced ? 'priced' : checking ? 'checking' : 'none';
+  // Back from where the offer says; with no offer yet, the plan is to fly home from where we land.
+  const returnFrom = elsewhere || row.returnFrom || (row.priced ? null : row.destination);
+
+  const out = timeSpan(row.outboundDeparts, row.outboundArrives);
+  const back = timeSpan(row.returnDeparts, row.returnArrives);
 
   return (
     <li
       className={
         'bg-surface-raised ease-standard duration-quick flex flex-col gap-1 rounded-(--radius-card) border p-2 shadow-(--shadow-raised) transition-[box-shadow,border-color] hover:shadow-(--shadow-card-hover) ' +
-        (selected ? 'border-tint-ink' : 'border-border hover:border-border-strong') +
-        (row.priced ? '' : ' opacity-80')
+        (selected ? 'border-tint-ink' : 'border-border hover:border-border-strong')
       }
     >
       <button
@@ -320,14 +338,7 @@ function Row({
         <span className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-ink text-base font-semibold">{route}</span>
-            <span className="text-kind-flights inline-flex items-center gap-1.5 text-xs font-medium">
-              <span
-                aria-hidden="true"
-                className="size-2.5 bg-current"
-                style={{ clipPath: 'inset(0 round 2px)' }}
-              />
-              Flights
-            </span>
+            <StateTag state={state} />
             {row.tier && row.tierLabel ? <TierTag tier={row.tier} label={row.tierLabel} /> : null}
           </span>
 
@@ -339,26 +350,34 @@ function Row({
               </span>
             </span>
           ) : (
-            <span className="text-ink-muted text-sm">{NO_PRICE_YET}</span>
+            <span className="text-ink-muted text-sm">
+              {checking ? 'checking now, the price is on its way' : NO_PRICE_YET}
+            </span>
           )}
 
-          {row.priced ? <Timeline row={row} /> : null}
           <RouteWords
             origin={row.origin}
             destination={row.destination}
-            returnFrom={row.returnFrom}
+            returnFrom={returnFrom}
+            backTo={row.origin}
             names={place?.name ? { [row.destination]: place.name } : undefined}
           />
 
           {row.priced && row.departureDate && row.returnDate ? (
-            <span className="text-ink-muted text-sm">
-              {dayLabel(row.departureDate)} to {dayLabel(row.returnDate)}
-              {' · '}
-              {row.stops !== null ? stopsLabel(row.stops) : ''}
-              {' · '}
-              {row.nights} night{row.nights === 1 ? '' : 's'}
-              {' · '}
-              {checkedAgoLabel(row.ageMs)}
+            <span className="text-ink-muted flex flex-col gap-0.5 text-sm">
+              <span>
+                {dayLabel(row.departureDate)} to {dayLabel(row.returnDate)}
+                {' · '}
+                {row.nights} night{row.nights === 1 ? '' : 's'}
+                {' · '}
+                {row.stops !== null ? stopsLabel(row.stops) : 'stops not stated'}
+              </span>
+              <span className="tabular-nums">
+                {row.carrier ? `Airline ${row.carrier}` : 'Airline not stated'}
+                {out ? ` · Out ${out}` : ''}
+                {back ? ` · Back ${back}` : ''}
+              </span>
+              <span>{checkedAgoLabel(row.ageMs)}</span>
             </span>
           ) : null}
           {row.reason.toLowerCase() === NO_PRICE_YET.toLowerCase() ? null : (
@@ -366,6 +385,31 @@ function Row({
           )}
         </span>
       </button>
+
+      {returnAirports.length > 0 ? (
+        <div className="flex flex-wrap items-end gap-3 px-3">
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 underline underline-offset-4"
+            aria-expanded={choosing}
+            aria-controls={selectId}
+            onClick={() => setChoosing((v) => !v)}
+          >
+            Return from somewhere else
+          </Button>
+          <div id={selectId} hidden={!choosing}>
+            {choosing ? (
+              <Select
+                label={`Return airport for ${route}`}
+                value={elsewhere}
+                options={[{ value: '', label: 'As on the offer' }, ...returnAirports]}
+                onChange={(event) => setElsewhere(event.currentTarget.value)}
+              />
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-3 pt-1 pb-2">
         {row.priced ? <Includes transferIncluded={false} /> : <span />}

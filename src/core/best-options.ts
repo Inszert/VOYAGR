@@ -54,6 +54,13 @@ export interface PricedCandidate {
   transferIncluded: boolean;
   /** Where the way back leaves from, when the stored offer says. Absent means not stated. */
   returnFrom?: string | null;
+  /** Airline code(s) as the offer states them; absent or null when it does not. */
+  carrier?: string | null;
+  /** Clock faces `HH:MM` where the event happens; absent or null when not stated. */
+  outboundDeparts?: string | null;
+  outboundArrives?: string | null;
+  returnDeparts?: string | null;
+  returnArrives?: string | null;
   observedAt: IsoDateTime | null;
   providerId: string;
 }
@@ -61,6 +68,8 @@ export interface PricedCandidate {
 export interface PairRef {
   origin: string;
   destination: string;
+  /** Set only when the visitor chose to fly back from another airport, for that row alone. */
+  returnFrom?: string;
 }
 
 export interface BestOptionRow {
@@ -88,6 +97,11 @@ export interface BestOptionRow {
   candidateCount: number;
   /** Where the way back leaves from; null when the offer did not say. */
   returnFrom: string | null;
+  carrier: string | null;
+  outboundDeparts: string | null;
+  outboundArrives: string | null;
+  returnDeparts: string | null;
+  returnArrives: string | null;
 }
 
 export const NO_PRICE_YET = 'no price yet, check once';
@@ -236,6 +250,11 @@ export function rankBestOptions(input: RankInput): BestOptionRow[] {
       providerId: c.providerId,
       candidateCount: p.count,
       returnFrom: c.returnFrom ?? null,
+      carrier: c.carrier ?? null,
+      outboundDeparts: c.outboundDeparts ?? null,
+      outboundArrives: c.outboundArrives ?? null,
+      returnDeparts: c.returnDeparts ?? null,
+      returnArrives: c.returnArrives ?? null,
     };
   });
   priced.sort((a, b) => sortKey(sort, a, b));
@@ -266,6 +285,11 @@ export function rankBestOptions(input: RankInput): BestOptionRow[] {
       providerId: null,
       candidateCount: 0,
       returnFrom: null,
+      carrier: null,
+      outboundDeparts: null,
+      outboundArrives: null,
+      returnDeparts: null,
+      returnArrives: null,
     });
   }
   unpriced.sort((a, b) => cmpStr(a.origin, b.origin) || cmpStr(a.destination, b.destination));

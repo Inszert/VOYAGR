@@ -53,7 +53,7 @@ describe('best options rows', () => {
         compareHref={() => '/x'}
       />,
     );
-    expect(screen.getByText('KSC → AYT · back from DLM')).toBeVisible();
+    expect(screen.getByText('KSC → AYT · back from DLM to KSC')).toBeVisible();
     expect(screen.getByText('JFK → AYT · return airport not stated')).toBeVisible();
     expect(screen.getByText('Stored: price from storage')).toBeVisible();
     expect(screen.getByText('Live from the flight data server (MCP), not stored')).toBeVisible();

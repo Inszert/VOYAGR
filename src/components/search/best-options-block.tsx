@@ -13,7 +13,7 @@ import type { PairRef, PricedCandidate } from '@/core/best-options';
  * already on the page, never a new search. "Compare dates" opens the same search for that one pair.
  */
 
-const FILTER_PARAMS = ['fOrigin', 'fDest', 'fDates', 'edit'] as const;
+const FILTER_PARAMS = ['fOrigin', 'fDest', 'fDates', 'edit', 'returnFrom'] as const;
 
 export interface BestOptionsBlockProps {
   candidates: readonly PricedCandidate[];
@@ -25,6 +25,8 @@ export interface BestOptionsBlockProps {
   summary: string;
   selected?: PairRef | null;
   places?: Readonly<Record<string, PlacePhoto>>;
+  checkingOrigins?: readonly string[];
+  returnAirports?: readonly { value: string; label: string }[];
 }
 
 export function BestOptionsBlock({
@@ -35,6 +37,8 @@ export function BestOptionsBlock({
   summary,
   selected = null,
   places = {},
+  checkingOrigins = [],
+  returnAirports = [],
 }: BestOptionsBlockProps) {
   const router = useRouter();
 
@@ -44,6 +48,7 @@ export function BestOptionsBlock({
       for (const name of FILTER_PARAMS) params.delete(name);
       params.set('fOrigin', pair.origin);
       params.set('fDest', pair.destination);
+      if (pair.returnFrom) params.set('returnFrom', pair.returnFrom);
       router.push(`/explore?${params.toString()}` as never, { scroll: false });
     },
     [query, router],
@@ -55,6 +60,7 @@ export function BestOptionsBlock({
       for (const name of FILTER_PARAMS) params.delete(name);
       params.set('origins', pair.origin);
       params.set('destinations', pair.destination);
+      if (pair.returnFrom) params.set('returnFrom', pair.returnFrom);
       return `/explore?${params.toString()}`;
     },
     [query],
@@ -70,6 +76,8 @@ export function BestOptionsBlock({
         compareHref={compareHref}
         selected={selected}
         places={places}
+        checkingOrigins={checkingOrigins}
+        returnAirports={returnAirports}
       />
       <p role="status" className="text-ink-muted text-sm">
         {summary}

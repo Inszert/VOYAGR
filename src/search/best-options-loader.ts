@@ -97,6 +97,8 @@ export interface BestOptionsLoad {
   readonly pairs: readonly PairRef[];
   readonly coverage: BestOptionsCoverage;
   readonly summary: string;
+  /** Origins whose live check had not answered, so their unpriced rows are "checking". */
+  readonly checkingOrigins?: readonly string[];
   /** Epoch milliseconds the list was read at, for the "checked N h ago" words. */
   readonly now: number;
 }
@@ -240,6 +242,12 @@ const STORAGE_ONLY: FlightProvider = {
   },
 };
 
+/** `HH:MM` out of a local date-time, read as a string; null when there is none. */
+function clockOf(value: string | null | undefined): string | null {
+  const match = value ? /T(\d{2}:\d{2})/.exec(value) : null;
+  return match ? match[1]! : null;
+}
+
 /** One offer as a candidate, read from the offer itself: which airports it really flies. */
 export function candidateFromOffer(offer: FlightOffer, passengers: number): PricedCandidate | null {
   const out = offer.outbound.segments;
@@ -254,9 +262,19 @@ export function candidateFromOffer(offer: FlightOffer, passengers: number): Pric
   if (!/^\d{4}-\d{2}-\d{2}$/.test(departureDate) || !/^\d{4}-\d{2}-\d{2}$/.test(returnDate)) {
     return null;
   }
+  const lastBack = back[back.length - 1];
+  const carriers = [
+    ...new Set([first.carrier, returning.carrier].map((c) => c?.trim()).filter(Boolean)),
+  ] as string[];
   return {
     origin: first.origin,
     destination: last.destination,
+    carrier: carriers.length > 0 ? carriers.join(' / ') : null,
+    outboundDeparts: clockOf(first.departsAt),
+    outboundArrives: clockOf(last.arrivesAt),
+    returnDeparts: clockOf(returning.departsAt),
+    returnArrives: clockOf(lastBack?.arrivesAt),
+    returnFrom: returning.origin || null,
     departureDate,
     returnDate,
     nights: Math.max(0, daysBetween(departureDate, returnDate)),
@@ -444,6 +462,7 @@ export async function loadBestOptions(
     pairs,
     coverage,
     summary: describeCoverage(coverage),
+    checkingOrigins: unfinished.filter((origin) => !answers.has(origin)),
     now: (deps.now ?? Date.now)(),
   };
 }
