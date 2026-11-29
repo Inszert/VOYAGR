@@ -377,14 +377,14 @@ describe('kiwi-mcp: the recorded return answer VIE to AYT, 12 to 19 Dec', () => 
     expect(transport.calls()).toBe(2);
   });
 
-  it('gives up after two asks when the server keeps saying so, as a provider error', async () => {
+  it('gives up after four asks when the server keeps saying so, as a provider error', async () => {
     const failing = payload([], { error: 'Something went wrong.', resultsCount: 0 });
     const { provider, transport } = providerFor([{ text: failing }, { text: failing }]);
     const result = await provider.searchFlights(RETURN_QUERY);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('PROVIDER_ERROR');
-    expect(transport.calls()).toBe(2);
+    expect(transport.calls()).toBe(4);
   });
 });
 
