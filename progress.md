@@ -622,3 +622,15 @@ Each best-options row leads with a destination thumbnail (84x56 on a phone, 108x
 box, lazy, async decode, alt "Photo of <city>") from the same imagery map the globe cards use, or a
 tier-coloured monogram tile of the same size when there is none. Credits sit in a "Photograph credits"
 disclosure under the list. Presentation only; no provider or search change.
+
+---
+
+## Departure airports in words, and a lookup countdown
+
+- `DepartureLine` ("From Budapest (BUD) and Košice (KSC)", or "No departure airport selected") sits
+  above the Explore results and in the landing search. The landing line is rendered from the form's
+  initial value, so it does not follow chips edited in the browser.
+- `LookupCountdown` on the Explore loading state: "Looking up flights: about N s left" from
+  `STAGE_BUDGET_MS`, whole seconds once a second, one polite status. The stored-to-live wording
+  switches at a fixed 1.5 s (the client cannot see when the stored read ends). Server budgets are
+  unchanged.

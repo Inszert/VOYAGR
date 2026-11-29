@@ -165,7 +165,7 @@ test.describe('discovery', () => {
     const rail = page.getByRole('region', { name: /destinations, ranked by/ });
     await expect(rail).toBeVisible();
     expect(await rail.getByRole('listitem').count()).toBeGreaterThan(1);
-    await expect(rail.getByText(/Priced for \d travellers? from VIE/)).toBeVisible();
+    await expect(rail.getByText(/Priced for \d travellers? from (BUD|KSC|VIE)/)).toBeVisible();
 
     // D20: honesty is in the words, not a chip. Every price is a "from" price,
     // and nothing on the rail is labelled as demo data.
@@ -265,7 +265,8 @@ test.describe('running a search', () => {
     await expect(page.getByRole('article').first()).toBeVisible();
 
     // A GET form means the search survives a reload and can be shared.
-    await expect(page).toHaveURL(/origins=VIE/);
+    // The default From is now BUD,KSC (DECISIONS.md).
+    await expect(page).toHaveURL(/origins=BUD/);
   });
 
   test('restores a search from its URL', async ({ page }) => {
@@ -365,7 +366,10 @@ test.describe('running a search', () => {
     const leaving = page.getByLabel('Leaving');
     const kept = await leaving.inputValue();
     const chosen = page.getByRole('list', { name: 'Chosen departure places' });
-    for (const remove of await chosen.getByRole('button', { name: /^Remove / }).all()) {
+    // Remove the first chip until none are left: the list re-renders after each removal, so a snapshot of the buttons goes stale.
+    for (let i = 0; i < 12; i += 1) {
+      const remove = chosen.getByRole('button', { name: /^Remove / }).first();
+      if ((await remove.count()) === 0) break;
       await remove.click();
     }
     await page.getByRole('button', { name: 'Search trips' }).click();
@@ -498,6 +502,7 @@ test.describe('running a search', () => {
     // The filter is in the URL, so the narrowed view is shareable.
     await expect(page).toHaveURL(/fDirect=on/);
     // And the search behind it is unchanged.
+    // The search itself carries origins=VIE (from its own URL).
     await expect(page).toHaveURL(/origins=VIE/);
 
     await resultsOn(page);
