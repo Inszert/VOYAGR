@@ -154,13 +154,30 @@ function settled(form: HTMLFormElement, typingAllowed: boolean, placesDone = fal
     return false;
   }
 
-  if (!form.checkValidity()) return false;
+  if (!formIsValid(form)) return false;
 
   // A month search has no dates to order.
   if (readExtras(form).flexibility === 'month') return true;
   const { departureDate, returnDate } = read(form);
   // ISO dates order as strings; no `Date` is needed to say which is later.
   return !(departureDate && returnDate && returnDate <= departureDate);
+}
+
+/**
+ * Whether every field would let the form submit, read without asking.
+ *
+ * `form.checkValidity()` reads the same answer but also fires an `invalid` event on each field
+ * that fails, and a field's `invalid` handler is for a visitor who pressed Search (the place
+ * fields show their message and take the focus). Asking on arrival, or on every edit, would show
+ * that message on a form nobody has touched. `validity.valid` is the same test with no event.
+ */
+function formIsValid(form: HTMLFormElement): boolean {
+  return Array.from(form.elements).every(
+    (element) =>
+      !(element instanceof HTMLInputElement || element instanceof HTMLSelectElement) ||
+      !element.willValidate ||
+      element.validity.valid,
+  );
 }
 
 /**
@@ -181,7 +198,7 @@ const MISSING_WORDS: Record<LiveField, string> = {
 export function missingFromForm(form: HTMLFormElement): string | null {
   for (const name of LIVE_FIELDS) {
     const field = form.elements.namedItem(name);
-    if (field instanceof HTMLInputElement && !field.checkValidity()) return MISSING_WORDS[name];
+    if (field instanceof HTMLInputElement && !field.validity.valid) return MISSING_WORDS[name];
   }
   const { departureDate, returnDate } = read(form);
   if (
@@ -192,7 +209,7 @@ export function missingFromForm(form: HTMLFormElement): string | null {
   ) {
     return 'Choose a return date after the departure date';
   }
-  return form.checkValidity() ? null : 'Complete the form to search';
+  return formIsValid(form) ? null : 'Complete the form to search';
 }
 
 export interface LiveSearchFormProps {

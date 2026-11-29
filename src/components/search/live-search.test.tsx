@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NumberStepperField } from '@/components/ui';
 import { AirportInput } from './airport-input';
+import { PlaceChipsInput } from './place-chips-input';
 import { LiveSearchForm, liveSearchQuery } from './live-search';
 
 const push = vi.fn();
@@ -198,6 +199,24 @@ describe('LiveSearchForm', () => {
     it('is disabled while a field is missing, and says which in words', () => {
       renderFull('');
       expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
+      expect(screen.getByText('Add a departure airport')).toBeVisible();
+    });
+  });
+
+  describe('an empty required place, before anyone has touched the form', () => {
+    it('says what is missing beside the button only, and does not take the focus', () => {
+      render(
+        <LiveSearchForm action="/explore" label="Start a search">
+          <PlaceChipsInput label="From" name="origins" required airports={[] as never} />
+        </LiveSearchForm>,
+      );
+      const field = screen.getByRole('combobox', { name: /^From/ });
+
+      // Reading whether the form can search must not look like a refused submit: the
+      // field's own message is for a visitor who pressed Search, and it moves the focus.
+      expect(screen.queryByText(/Choose where you are leaving from/)).toBeNull();
+      expect(field).not.toHaveAttribute('aria-invalid');
+      expect(document.activeElement).not.toBe(field);
       expect(screen.getByText('Add a departure airport')).toBeVisible();
     });
   });
