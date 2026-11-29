@@ -160,6 +160,7 @@ export function withLocalFile(
     ...inner,
     kiwiOffers: {
       get: (key) => inner.kiwiOffers.get(key),
+      listForOrigins: (query) => inner.kiwiOffers.listForOrigins(query),
       listDepartingBefore: (day) => inner.kiwiOffers.listDepartingBefore(day),
       listObservedBefore: (cutoff) => inner.kiwiOffers.listObservedBefore(cutoff),
       // The nightly cleanup deletes from memory; the file keeps what was fetched.

@@ -804,7 +804,23 @@ export interface KiwiOffersRow extends KiwiOffersKey {
   readonly observedAt: IsoDateTime;
 }
 
+/** What `listForOrigins` reads: rows leaving any of these airports in a departure window. */
+export interface KiwiOffersOriginsQuery {
+  readonly origins: readonly string[];
+  readonly adults: number;
+  /** Upper-case ISO 4217. */
+  readonly currency: string;
+  /** Inclusive bounds on the row's departure date. */
+  readonly departFrom: IsoDate;
+  readonly departTo: IsoDate;
+}
+
 export interface KiwiOffersRepository {
+  /**
+   * Every stored row leaving one of `origins` for this party size and currency, departing inside
+   * the window, whatever its age. Oldest rows are the reader's to judge, not this query's.
+   */
+  listForOrigins(query: KiwiOffersOriginsQuery): Promise<KiwiOffersRow[]>;
   /** The row for this key whatever its age, or null when none was ever stored. */
   get(key: KiwiOffersKey): Promise<KiwiOffersRow | null>;
   /** Replace the row for its key. */

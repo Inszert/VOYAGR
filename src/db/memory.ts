@@ -13,6 +13,7 @@ import type {
   EmergencyContactRepository,
   ErasureSummary,
   KiwiOffersKey,
+  KiwiOffersOriginsQuery,
   KiwiOffersRepository,
   KiwiOffersRow,
   RouteAggregatesRepository,
@@ -1154,6 +1155,28 @@ class MemoryKiwiOffersRepository implements KiwiOffersRepository {
 
   async put(row: KiwiOffersRow): Promise<void> {
     this.rows.set(this.keyOf(row), structuredClone(row));
+  }
+
+  async listForOrigins(query: KiwiOffersOriginsQuery): Promise<KiwiOffersRow[]> {
+    const origins = new Set(query.origins.map((code) => code.toUpperCase()));
+    const currency = query.currency.toUpperCase();
+    return [...this.rows.values()]
+      .filter(
+        (row) =>
+          origins.has(row.origin) &&
+          row.adults === query.adults &&
+          row.currency === currency &&
+          row.departureDate >= query.departFrom &&
+          row.departureDate <= query.departTo,
+      )
+      .sort(
+        (a, b) =>
+          a.origin.localeCompare(b.origin) ||
+          a.destination.localeCompare(b.destination) ||
+          a.departureDate.localeCompare(b.departureDate) ||
+          a.returnDate.localeCompare(b.returnDate),
+      )
+      .map((row) => structuredClone(row));
   }
 
   async listDepartingBefore(day: IsoDate): Promise<KiwiOffersRow[]> {

@@ -6,6 +6,7 @@ import type { RepositoryOptions } from './memory';
 import type {
   LiteApiEnvironment,
   KiwiOffersKey,
+  KiwiOffersOriginsQuery,
   KiwiOffersRepository,
   KiwiOffersRow,
   RouteAggregatesRepository,
@@ -2134,6 +2135,29 @@ class PostgresRouteAggregatesRepository implements RouteAggregatesRepository {
 }
 
 class PostgresKiwiOffersRepository implements KiwiOffersRepository {
+  async listForOrigins(input: KiwiOffersOriginsQuery): Promise<KiwiOffersRow[]> {
+    if (input.origins.length === 0) return [];
+    const rows = await query<KiwiOffersDbRow>(
+      `SELECT origin, destination, to_char(departure_date, 'YYYY-MM-DD') AS departure_date,
+              to_char(return_date, 'YYYY-MM-DD') AS return_date, adults, currency,
+              schema_version, offers, observed_at
+         FROM kiwi_offers
+        WHERE origin = ANY($1::text[]) AND adults = $2 AND currency = $3
+          AND departure_date >= $4::date AND departure_date <= $5::date
+        ORDER BY origin, destination, departure_date, return_date
+        LIMIT $6`,
+      [
+        input.origins.map((code) => code.toUpperCase()),
+        input.adults,
+        input.currency.toUpperCase(),
+        input.departFrom,
+        input.departTo,
+        5000,
+      ],
+    );
+    return rows.map(kiwiRowFromDb);
+  }
+
   async listDepartingBefore(day: IsoDate): Promise<KiwiOffersRow[]> {
     const rows = await query<KiwiOffersDbRow>(
       `SELECT origin, destination, to_char(departure_date, 'YYYY-MM-DD') AS departure_date,

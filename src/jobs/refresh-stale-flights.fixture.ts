@@ -8,6 +8,9 @@ export class MemoryKiwiOffersFixture implements KiwiOffersRepository {
     return null;
   }
   async put(): Promise<void> {}
+  async listForOrigins(): Promise<KiwiOffersRow[]> {
+    return [];
+  }
   async listDepartingBefore(): Promise<KiwiOffersRow[]> {
     return [];
   }

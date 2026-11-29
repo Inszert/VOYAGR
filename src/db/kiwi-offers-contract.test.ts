@@ -119,4 +119,36 @@ describe.each(backends)('kiwi offers repository: $name', (backend) => {
     expect(await repo.get({ ...KEY, currency: 'USD' })).toBeNull();
     expect(await repo.get({ ...KEY, returnDate: '2027-02-14' })).toBeNull();
   });
+
+  it('lists rows for several origins inside a departure window, for one party and currency', async () => {
+    await repo.put(row({ origin: 'KSC', destination: 'AYT', departureDate: '2027-08-05' }));
+    await repo.put(row({ origin: 'BUD', destination: 'MLA', departureDate: '2027-08-20' }));
+    await repo.put(row({ origin: 'VIE', destination: 'LIS', departureDate: '2027-08-06' }));
+    await repo.put(row({ origin: 'KSC', destination: 'PMI', departureDate: '2027-09-30' }));
+    await repo.put(
+      row({ origin: 'KSC', destination: 'SPU', departureDate: '2027-08-07', adults: 1 }),
+    );
+    await repo.put(
+      row({ origin: 'KSC', destination: 'ATH', departureDate: '2027-08-08', currency: 'USD' }),
+    );
+
+    const found = await repo.listForOrigins({
+      origins: ['KSC', 'BUD'],
+      adults: 2,
+      currency: 'EUR',
+      departFrom: '2027-08-01',
+      departTo: '2027-08-31',
+    });
+
+    expect(found.map((r) => `${r.origin}-${r.destination}`)).toEqual(['BUD-MLA', 'KSC-AYT']);
+    expect(
+      await repo.listForOrigins({
+        origins: [],
+        adults: 2,
+        currency: 'EUR',
+        departFrom: '2027-08-01',
+        departTo: '2027-08-31',
+      }),
+    ).toEqual([]);
+  });
 });

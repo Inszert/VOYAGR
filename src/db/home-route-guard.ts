@@ -16,6 +16,7 @@ export function guardHomeRoutes(repos: Repositories): Repositories {
       put: async (row) => {
         if (isHomeRoute(row.origin, row.destination)) await kiwiOffers.put(row);
       },
+      listForOrigins: (query) => kiwiOffers.listForOrigins(query),
       listDepartingBefore: (day) => kiwiOffers.listDepartingBefore(day),
       listObservedBefore: (cutoff) => kiwiOffers.listObservedBefore(cutoff),
       deleteDepartingBefore: (day) => kiwiOffers.deleteDepartingBefore(day),
