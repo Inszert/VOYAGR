@@ -56,4 +56,29 @@ describe('LookupCountdown', () => {
     expect(regions[0]?.getAttribute('aria-live')).toBe('polite');
     expect(screen.getByRole('status', { name: 'Looking up flights' })).toBeTruthy();
   });
+
+  it('pulses a dot beside the status words, and keeps the words', () => {
+    render(<LookupCountdown budgetMs={4000} />);
+    const status = screen.getByRole('status', { name: 'Looking up flights' });
+    expect(status.textContent).toMatch(/Checking stored flights/);
+    expect(status.querySelector('[data-motion]')?.getAttribute('data-motion')).toBe('full');
+  });
+
+  it('is still under prefers-reduced-motion, and the words stay', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('reduce'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<LookupCountdown budgetMs={4000} />);
+      const status = screen.getByRole('status', { name: 'Looking up flights' });
+      expect(status.querySelector('[data-motion]')?.getAttribute('data-motion')).toBe('still');
+      expect(status.textContent).toMatch(/Checking stored flights/);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });

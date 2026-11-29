@@ -9,8 +9,9 @@ import { cn } from '@/lib/cn';
  * The page reads stored prices first and asks live only if that was not enough, inside a budget the
  * server owns (`STAGE_BUDGET_MS`). This only shows that budget running out; it changes nothing the
  * server does. The wording is the signal and the number is a courtesy: it is whole seconds, updated
- * at most once a second, in a polite live region. There is nothing to animate, so
- * `prefers-reduced-motion` has nothing to switch off.
+ * at most once a second, in a polite live region. A small dot pulses beside the
+ * stage (`data-motion="full"`); under `prefers-reduced-motion: reduce` it is still
+ * (`data-motion="still"`) and the words carry the meaning.
  *
  * Without JavaScript the server-rendered text still reads "about 4 s left" and says which stage it
  * is on; it just does not move.
@@ -44,6 +45,16 @@ export function LookupCountdown({
     return () => window.clearInterval(timer);
   }, [budgetMs]);
 
+  const [motion, setMotion] = React.useState<'full' | 'still'>('full');
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setMotion(query.matches ? 'still' : 'full');
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
   const left = secondsLeft(budgetMs, elapsed);
   const stage =
     elapsed >= liveAfterMs
@@ -58,7 +69,10 @@ export function LookupCountdown({
       aria-label="Looking up flights"
       className={cn('text-ink-muted flex flex-col gap-0.5 text-sm', className)}
     >
-      <span>{stage}</span>
+      <span className="flex items-center gap-2">
+        <span aria-hidden="true" data-motion={motion} className="voyagr-wait-dot" />
+        {stage}
+      </span>
       <span className="tabular-nums">Looking up flights: about {left} s left</span>
     </div>
   );

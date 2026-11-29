@@ -40,7 +40,7 @@ export default function ExploreLoading() {
             <div aria-hidden="true" className="mt-3 flex flex-col gap-2">
               <Skeleton className="h-6 w-40" />
               {[0, 1, 2].map((key) => (
-                <Skeleton key={key} className="h-44 rounded-(--radius-card)" />
+                <Skeleton key={key} shimmer className="h-44 rounded-(--radius-card)" />
               ))}
               <Skeleton className="mt-3 h-12 rounded-(--radius-control)" />
               <Skeleton className="h-12 w-40 rounded-(--radius-control)" />

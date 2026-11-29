@@ -12,6 +12,11 @@ import { cn } from '@/lib/cn';
 export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
   /** What is loading. Announced once, rather than per shimmering block. */
   label?: string;
+  /**
+   * A soft band that travels across the block (transform only, 1.2 s). Under
+   * reduced motion it is a still block. For rows that are being checked.
+   */
+  shimmer?: boolean;
 }
 
 /**
@@ -21,12 +26,16 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
  * nothing from twelve grey rectangles. The surrounding region announces the
  * wait once, via `label`.
  */
-export function Skeleton({ className, label, ...props }: SkeletonProps) {
+export function Skeleton({ className, label, shimmer, ...props }: SkeletonProps) {
   return (
     <div
       // `animate-pulse` is already neutralised by the reduced-motion rule in
       // the base layer, so nothing here has to opt out again.
-      className={cn('bg-surface-sunken animate-pulse rounded-(--radius-control)', className)}
+      className={cn(
+        'bg-surface-sunken rounded-(--radius-control)',
+        shimmer ? 'voyagr-shimmer' : 'animate-pulse',
+        className,
+      )}
       aria-hidden={label ? undefined : true}
       {...(label ? { role: 'status', 'aria-label': label } : {})}
       {...props}
