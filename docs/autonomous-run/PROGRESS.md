@@ -170,3 +170,21 @@ Card is in the flow after the footer below xl. Rectangles [left, top, right, bot
 - 768x1024: card [12,4003,460,4134]; Search trips [48,577,720,633]; presets end at y 745. Intersections: none. Before: card [16,854,352,1008] covered date fields.
 - 390x844: card [12,4832,378,4946]; Search trips [20,622,370,670]; presets end at y 886. Intersections: none. Before: card [12,699,348,832] covered two presets.
 Screenshots: landing-cookie-after-1024.png, -768.png, -390.png (first screen; card is below the fold by design).
+
+### E2E triage (2026-11-29), 49 failures in e2e-final-clean.log
+Run: production build of this head, suite environment, 2 workers, the eight affected spec files: 219 passed, 1 failed (mobile-chrome only). The log's 49 are 24 tests on two projects plus one mobile-only. Classes by distinct cause: 5 real bugs (11 test runs), outdated tests (about 30 runs), 2 flaky, 1 unresolved.
+
+| Test (spec) | Class | Fix | Commit |
+| --- | --- | --- | --- |
+| accounts: saved preference becomes a default; typed beats saved | real + outdated | saved home airport no longer replaced by the zone guess; chips read, not combobox text; zone fixed | ad6cfca, f21cd98 |
+| search: opens on the world; answers where can I go; reorders on ranking; cannot yet compare; draws a globe; selects a country; nothing priced in Eritrea; destination reachable from the map | outdated (rail, rank links, country picker are Explore's) | goto('/explore'); price asserted in the card | f21cd98 |
+| search: offers the lenses; picking a lens; keyboard | outdated (lenses are quick starts) | quick starts; form filled, Search runs it | f21cd98 |
+| search: submits the form; restores from URL; rejected form; flexibility presets; stays; watches; shared-globe 65 | outdated (no toggle; chips) | openSearch, chooseAPlace, chosenPlaces; two rejection paths | f21cd98 |
+| search: submits the form (typing VIE) | real | exact airport code is the first suggestion | af017e5 |
+| search: selects a country (To follows) | real | To starts at the country's airports | 61e5723 |
+| pages: Globe and Map switch; explore: zoom on a phone | real | buttons drawn in the hero / beside the planet | fd6823d |
+| fresh Explore showed an error and took focus (found while reproducing) | real | validity read without events | 8700986 |
+| shared-globe 106 back to the front page | outdated (page reopens with origins) | pathname asserted | f21cd98 |
+| search: puts every price on the globe (count 28 vs 33) | flaky | count priced pins only, toHaveCount | f21cd98 |
+| explore: keeps the ranking and the country in the URL | flaky (passes alone and in the full run) | none; no failure reproduced | none |
+| search: narrows to a destination (mobile-chrome) | unresolved | globe label layout hides every chip at 412px; off limits | none |
