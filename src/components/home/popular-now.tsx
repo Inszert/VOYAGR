@@ -1,5 +1,6 @@
 import { Container, Icon } from '@/components/ui';
 import { HomePicture } from './destination-card';
+import { ExcludableItem, ShowHidden } from './excluded-places';
 import type { PopularNowCard } from './popular-now-data';
 import { RouteWords } from '@/components/search/route-words';
 
@@ -85,9 +86,12 @@ export function PopularNow({
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map(
               ({ card, perPerson, group, stops, excludedNote, tier, tierLabel, origin }) => (
-                <li
+                <ExcludableItem
                   key={card.code}
+                  code={card.code}
+                  name={card.name}
                   className="border-border bg-panel flex flex-col overflow-hidden rounded-(--radius-card) border"
+                  buttonClassName="border-border border-t px-2 text-right"
                 >
                   <div className="bg-surface-sunken relative aspect-[3/2] overflow-hidden">
                     <HomePicture
@@ -168,11 +172,14 @@ export function PopularNow({
                       </p>
                     </div>
                   </div>
-                </li>
+                </ExcludableItem>
               ),
             )}
           </ul>
         )}
+        <div className="mt-2">
+          <ShowHidden />
+        </div>
       </Container>
     </section>
   );

@@ -41,7 +41,8 @@ import { countryPricesFromOffers, type CountryPricesLoad } from '@/search/countr
 import type { CountryPriceOffer } from '@/core/country-prices';
 import { findCountryByIso2 } from '@/discovery/countries';
 import type { CountryRow } from '@/components/discovery/destination-rail';
-import { WhatToDo } from '@/components/search/what-to-do';
+import { WhatToDo, WhatToDoPlaceView } from '@/components/search/what-to-do';
+import { resolveDestinationNames } from '@/search/destination-names';
 import { FlexDatesSection, loadFlexForTrip } from '@/components/search/flex-dates-section';
 import { loadExploreFlex } from '@/search/explore-flex';
 import { SaveSearchForm } from '@/components/watches/save-search-form';
@@ -816,6 +817,22 @@ export default async function ExplorePage({
           }
         />
       )}
+
+      {stage.country ? (
+        <section
+          aria-label={`What to do in ${stage.country.name}`}
+          className="stage-scope text-stage-ink bg-stage"
+        >
+          <Container size="wide" className="pb-12">
+            <WhatToDoPlaceView
+              place={stage.country.name}
+              places={Object.entries(resolveDestinationNames([...stage.countryDestinations])).map(
+                ([code, name]) => ({ code, name }),
+              )}
+            />
+          </Container>
+        </section>
+      ) : null}
     </div>
   );
 }

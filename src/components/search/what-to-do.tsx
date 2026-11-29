@@ -93,6 +93,49 @@ export function WhatToDoView({
   );
 }
 
+/**
+ * "What to do in {country or region}" for a selected place that is not one city.
+ *
+ * The places service answers for a point, not for a country, so there is no list of sights to show
+ * here and none is made up. What we do have is the places in it that we can price, each linking to
+ * its own page, where "Things to do" lives. With none, it says so.
+ */
+export function WhatToDoPlaceView({
+  place,
+  places,
+}: {
+  place: string;
+  places: readonly { code: string; name: string }[];
+}) {
+  return (
+    <Disclosure summary={`What to do in ${place}`} className="bg-surface-raised">
+      <div className="flex flex-col gap-3 px-4 pb-4">
+        <p className="text-ink-muted text-sm">
+          We do not have a guide to things to do across {place} yet.{' '}
+          {places.length > 0
+            ? 'Each place below has its own list of sights, museums and beaches.'
+            : 'We have no place in it to point you to yet.'}
+        </p>
+        {places.length > 0 ? (
+          <ul className="flex flex-wrap gap-x-1">
+            {places.map((item) => (
+              <li key={item.code}>
+                <a
+                  href={`/destinations/${item.code}#things`}
+                  className="text-tint-ink inline-flex min-h-11 items-center px-2 font-medium underline underline-offset-4"
+                >
+                  {item.name}
+                  <span className="sr-only">, things to do</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </Disclosure>
+  );
+}
+
 /** The server half: asks the loader, which never throws, and hands the answer to the view. */
 export async function WhatToDo({
   destination,

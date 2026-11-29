@@ -5,6 +5,7 @@ import type { HubCandidate } from '@/core/hub/candidates';
 import { SELF_TRANSFER_WARNING_KEY } from '@/core/hub/self-transfer';
 import type { HubSaving } from '@/search/hub-saving';
 import { checkedSentence, FAQ } from './landing-copy';
+import { ExcludableItem, ShowHidden } from './excluded-places';
 import { TrackedLink } from './tracked-link';
 
 /**
@@ -236,20 +237,28 @@ export function AllDestinations({ groups }: { groups: readonly DestinationGroup[
             {groups.map((group) => (
               <div key={group.label}>
                 <h3 className="text-ink text-sm font-semibold">{group.label}</h3>
-                <ul className="mt-1 flex flex-wrap gap-x-1 gap-y-0">
+                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0">
                   {group.places.map((place) => (
-                    <li key={place.code}>
+                    <ExcludableItem
+                      key={place.code}
+                      code={place.code}
+                      name={place.name}
+                      className="inline-flex items-center"
+                    >
                       <Link
                         href={`/destinations/${place.code}`}
                         className="text-ink-muted hover:text-ink focus-visible:outline-accent-ink inline-flex min-h-11 items-center rounded-(--radius-control) px-2 underline-offset-4 hover:underline"
                       >
                         {place.name}
                       </Link>
-                    </li>
+                    </ExcludableItem>
                   ))}
                 </ul>
               </div>
             ))}
+            <div>
+              <ShowHidden />
+            </div>
           </div>
         </Disclosure>
       </Container>
