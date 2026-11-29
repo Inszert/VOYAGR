@@ -302,5 +302,6 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 - [x] Return airport defaults to the departure airport; option to return elsewhere
 - [x] Custom multi-leg trip: core validation, per-leg pricing, builder component (a969a01; builder not yet wired into the page)
 - [ ] Popular right now shows more than two cards after the seed run (waiting on the seed run and the worker variables)
+- [x] Explore best options: stored rows show first, live only adds (fix verified in unit tests)
 - [ ] Production check: Explore, Popular right now, Anywhere, destination page on www.voyagrfind.com
 - [ ] Final: typecheck, lint, all unit tests green; blocked items written in HANDOFF.md
