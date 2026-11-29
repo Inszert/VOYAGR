@@ -316,7 +316,6 @@
   --color-stage-chip: rgba(12, 16, 27, 0.78);
   --color-stage-chip-ink: var(--color-text);
 
-
   /*
    * Explore redesign tokens (docs/design/explore-redesign.md). Contrast ratios
    * are recorded there; every one clears 4.5:1 as text on bg, panel and a chip.
@@ -2570,8 +2569,7 @@
  * `focus:outline-none` so the group reads as one pane; the ring is put back here, outside every
  * layer, so it wins over that utility. Keyboard focus only.
  */
-.voyagr-search
-  input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus-visible {
+.voyagr-search input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
   border-radius: 6px;
