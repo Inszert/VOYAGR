@@ -634,3 +634,5 @@ disclosure under the list. Presentation only; no provider or search change.
   `STAGE_BUDGET_MS`, whole seconds once a second, one polite status. The stored-to-live wording
   switches at a fixed 1.5 s (the client cannot see when the stored read ends). Server budgets are
   unchanged.
+
+- Stored prices now feed every page (owner-reported: Anywhere and Popular were empty after Explore had priced trips). A live best-options answer is also stored under each real pair (`storeRealPairs`); `KiwiOffersRepository.listForOrigins` reads them back (memory and parameterised Postgres); Anywhere's country list and "Popular right now" (when no snapshot exists) are built from those rows for the origins, with no provider call; the recommendation build asks again on a server error (`KIWI_ANSWER_ATTEMPTS`) and its default origin is KSC. Needs a production check: open Explore for AYT,MLA, then Anywhere and the home page.
