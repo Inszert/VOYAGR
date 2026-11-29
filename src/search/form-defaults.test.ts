@@ -31,14 +31,14 @@ describe('searchFormDefaults', () => {
 
   it('keeps the non-date defaults', () => {
     const d = searchFormDefaults('2026-11-15');
-    expect(d).toMatchObject({ origins: 'BUD,KSC', currency: 'EUR', passengers: '2' });
+    expect(d).toMatchObject({ origins: 'KSC,BUD', currency: 'EUR', passengers: '1' });
   });
 
   it('refuses a malformed today rather than guessing one', () => {
     expect(() => searchFormDefaults('tomorrow')).toThrow(RangeError);
   });
 
-  it('starts the From field at Budapest, then Kosice', () => {
-    expect(searchFormDefaults('2026-11-15').origins).toBe('BUD,KSC');
+  it('starts the From field at Kosice, then Budapest', () => {
+    expect(searchFormDefaults('2026-11-15').origins).toBe('KSC,BUD');
   });
 });

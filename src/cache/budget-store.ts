@@ -39,6 +39,10 @@ export function getBudgetCounterStore(): BudgetCounterStore | null {
   const store: BudgetCounterStore = {
     incr: async (key) => (await connection()).incr(key),
     expire: async (key, seconds) => (await connection()).expire(key, seconds),
+    decr: async (key) => {
+      const redis = await connection();
+      return redis.decr ? redis.decr(key) : 0;
+    },
   };
   globalThis.__voyagrBudgetStore = { url, store };
   return store;

@@ -17,6 +17,8 @@ const log = getLogger('lib.window-budget');
 export interface BudgetCounterStore {
   incr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<unknown>;
+  /** Gives back one count, so a refused call does not use up the window. Optional for simple stores. */
+  decr?(key: string): Promise<number>;
 }
 
 export interface BudgetDecision {
@@ -91,6 +93,9 @@ export class WindowBudget {
           this.unexpired = null;
         }
         allowed = count <= limit;
+        // A refused call must not keep using the shared window: give its count back, so the counter
+        // stops at the limit instead of climbing on every refusal.
+        if (!allowed && store.decr) await store.decr(key).catch(() => undefined);
         used = Math.min(count, limit);
       } catch (error) {
         if (this.storeFailureLoggedWindow !== windowIndex) {

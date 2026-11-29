@@ -27,7 +27,7 @@ export function searchFormDefaults(today: IsoDate): Readonly<Record<string, stri
   const departure = addDays(today, DEFAULT_DEPARTURE_OFFSET_DAYS);
 
   return {
-    origins: 'BUD,KSC',
+    origins: 'KSC,BUD',
     destinations: 'AYT, CHQ, SPU',
     flexibility: 'custom',
     departureDate: departure,
@@ -39,7 +39,7 @@ export function searchFormDefaults(today: IsoDate): Readonly<Record<string, stri
     // can name (1 to 30), so they limit nothing until the visitor sets a length.
     minNights: '1',
     maxNights: '30',
-    passengers: '2',
+    passengers: '1',
     currency: 'EUR',
     targetBudget: '650',
     maxBudget: '850',

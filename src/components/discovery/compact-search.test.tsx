@@ -174,7 +174,7 @@ describe('CompactSearch', () => {
 
     expect(parsed.value.request.destinations).toEqual(['AYT', 'CHQ', 'LCA']);
     // The From default is the owner's home airports, BUD and KSC (DECISIONS.md, 2026-11-29), not VIE.
-    expect(parsed.value.request.profile.origins).toEqual(['BUD', 'KSC']);
+    expect(parsed.value.request.profile.origins).toEqual(['KSC', 'BUD']);
     // The preset widened the two dates by three days either side.
     expect(parsed.value.request.profile.earliestDeparture).toBe('2026-10-01');
   });
