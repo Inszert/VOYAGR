@@ -249,3 +249,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - `describeRoute` (`src/core/route-words.ts`) gives "Košice (KSC) → Antalya (AYT) · back from Antalya (AYT)" plus "Stored: price from storage" (origin is a home airport) or "Live from the flight data server (MCP), not stored". Shown by `RouteWords` on Popular right now cards, Best options rows and the Explore trip card (real outbound and inbound airports from the offer segments).
 - Tests: `route-words.test.ts` (5), `route-words.test.tsx` (3). tsc 0, eslint 0, vitest src/core components discovery search: 170 files, 1797 passed. Not checked in a browser.
+
+### Saved-search example expansion (2026-11-29)
+
+- `src/core/profile-search.ts` (pure): `validateExample`, `expandExample`. Owner example (BUD, KSC, VIE, BTS to anywhere, 2026-05 to 2026-09, 5 +/- 3 and 10 +/- 3): 22 departure dates (153 days, step 7) x 4 origins x 12 distinct night counts (2..13) = 1056 searches; 200 kept, 856 reported as left out.
+- Tests: `profile-search.test.ts` (11). vitest src/core 33 files, 458 passed; eslint 0. tsc reports one error in `src/app/api/route-offers/handler.test.ts` (another agent's work in progress, not this module).

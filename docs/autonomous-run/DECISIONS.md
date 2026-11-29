@@ -301,3 +301,10 @@ The six home airports are KSC (Kosice), BUD (Budapest), BTS (Bratislava), VIE (V
 
 - The return airport is read from the offer (`inbound.segments[0].origin` on an Explore trip; `PricedCandidate.returnFrom` for best options) and never assumed to be the destination. When the offer does not state it the card says "return airport not stated"; a one-way fare says "one way, no return". Stored best-option rows and Popular right now cards do not carry a return airport today, so they say "not stated" until the loader fills `returnFrom`.
 - A card whose origin is one of the six home airports says "Stored: price from storage". Any other origin says "Live from the flight data server (MCP), not stored" in words; it is not hidden. Searches from other origins (for example JFK) are fetched live through the MCP later.
+
+## Saved-search example: cap of 200 and a 7-day step (2026-11-29)
+
+- One example may expand to at most 200 concrete searches (`MAX_CONCRETE_SEARCHES`). The owner example alone describes 1056, so the cap bites at once; the result carries `total` and `leftOut` (856 there) so the page can say what was not searched. Nothing is dropped quietly.
+- Departures step 7 days by default (`DEFAULT_DEPARTURE_STEP_DAYS`), so a weekly sample of a five-month window is 22 dates, not 153. The owner can lower it, down to 1; a smaller step reaches the cap sooner.
+- Order, which decides what survives the cap: departure date, then origin, then nights. The first 200 are therefore the earliest departures for every origin and length. A fairer spread across the window is a later choice.
+- Overlapping trip lengths (5 +/- 3 and 10 +/- 3 share 7 and 8 nights) are merged, never searched twice. A tolerance of 0 is refused; a range never goes below 1 night.
