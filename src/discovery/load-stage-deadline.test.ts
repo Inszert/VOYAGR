@@ -62,8 +62,8 @@ describe('the stage page deadline', () => {
     expect(result.notice).toEqual({ kind: 'none_stored' });
   });
 
-  it('has a default budget of about four seconds', () => {
-    expect(STAGE_BUDGET_MS).toBe(4000);
+  it('has a default budget of fifteen seconds (the owner chose to wait for live answers)', () => {
+    expect(STAGE_BUDGET_MS).toBe(15000);
   });
 });
 
