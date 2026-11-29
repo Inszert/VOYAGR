@@ -7,6 +7,7 @@ import { AnywhereButton } from '@/components/search/anywhere-button';
 import { SwapEndpoints } from '@/components/discovery/swap-endpoints';
 import type { AirportSuggestion } from '@/search/destination-names';
 import { WORLD_REGIONS } from '@/search/world-region-list';
+import { PLACE_LIMIT_FIELD } from '@/search/place-list';
 
 /**
  * The questions of a search, once.
@@ -109,6 +110,8 @@ export function SearchFieldGroup({
 }: SearchFieldGroupProps) {
   return (
     <div className="bg-field rounded-[14px]">
+      {/* Marks what this form submits, so only a typed list is held to the place limits. */}
+      {multiPlace ? <input type="hidden" name={PLACE_LIMIT_FIELD} value="1" /> : null}
       <div
         className={`relative grid ${stacked ? '' : 'sm:grid-cols-[2fr_2fr_1.4fr]'}`}
         data-search-fields={stacked ? 'stacked' : 'row'}

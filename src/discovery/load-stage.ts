@@ -23,6 +23,7 @@ import {
 } from '@/search/destination-names';
 import { parseFilters, type ResultFilters } from '@/search/filters';
 import { parseSearchForm, type SearchFormErrors } from '@/search/schema';
+import { PLACE_LIMIT_FIELD } from '@/search/place-list';
 import type { RankedTrip, SearchOutcome } from '@/search/types';
 import { parseMapMode, type MapMode } from './map-model';
 import { bandsToGeoJson, describeSeason, monthName, seasonModel } from './seasons';
@@ -248,7 +249,7 @@ export async function loadStagePage(
       withRouteDefaults(values, today, defaults),
       listPlaceableDestinations(),
       resolveWorldRegion,
-      { limitDestinations: true },
+      { limitDestinations: values[PLACE_LIMIT_FIELD] === '1' },
     );
 
     if (parsed.ok) {

@@ -348,6 +348,27 @@ describe('the destination filter', () => {
   });
 });
 
+describe('the origin filter', () => {
+  it('keeps only trips from the chosen airport, with the destination', () => {
+    const vie = buildRankedTrip({ id: 'a', origin: 'VIE', destination: 'MLA' });
+    const bud = buildRankedTrip({ id: 'b', origin: 'BUD', destination: 'MLA' });
+
+    const { trips } = applyFilters([vie, bud], {
+      ...NO_FILTERS,
+      origin: 'BUD',
+      destination: 'MLA',
+    });
+
+    expect(trips.map((trip) => trip.candidate.id)).toEqual(['b']);
+  });
+
+  it('reads a code however it was cased and ignores anything else', () => {
+    expect(parseFilters({ fOrigin: 'bud' }, 'EUR').origin).toBe('BUD');
+    expect(parseFilters({ fOrigin: 'Budapest' }, 'EUR').origin).toBeNull();
+    expect(hasActiveFilters({ ...NO_FILTERS, origin: 'BUD' })).toBe(true);
+  });
+});
+
 describe('sorting', () => {
   const trip = (flightEuros: number, minutes: number) =>
     buildRankedTrip({

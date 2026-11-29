@@ -74,6 +74,11 @@ export interface ResultFilters {
    * to one of them is free and exact.
    */
   readonly destination: string | null;
+  /**
+   * Keep only one origin, by airport code. Set with `destination` by choosing a row of the best
+   * options list: the pair is already priced, so narrowing to it is free and exact.
+   */
+  readonly origin: string | null;
 }
 
 export const NO_FILTERS: ResultFilters = {
@@ -92,6 +97,7 @@ export const NO_FILTERS: ResultFilters = {
   requirePricedTransfer: false,
   dates: null,
   destination: null,
+  origin: null,
 };
 
 /** Query-string keys, prefixed so they cannot collide with the search itself. */
@@ -111,6 +117,7 @@ export const FILTER_KEYS = [
   'fTransferPriced',
   'fDates',
   'fDest',
+  'fOrigin',
 ] as const;
 
 function numberOrNull(raw: string | undefined): number | null {
@@ -160,6 +167,9 @@ export function parseFilters(
     destination: /^[A-Za-z]{3}$/.test(params.fDest ?? '')
       ? (params.fDest as string).toUpperCase()
       : null,
+    origin: /^[A-Za-z]{3}$/.test(params.fOrigin ?? '')
+      ? (params.fOrigin as string).toUpperCase()
+      : null,
   };
 }
 
@@ -179,7 +189,8 @@ export function hasActiveFilters(filters: ResultFilters): boolean {
     filters.excludeSelfTransfer ||
     filters.requirePricedTransfer ||
     filters.dates !== null ||
-    filters.destination !== null
+    filters.destination !== null ||
+    filters.origin !== null
   );
 }
 
@@ -281,6 +292,8 @@ export function matchesFilters(trip: RankedTrip, filters: ResultFilters): boolea
   if (filters.destination !== null && trip.candidate.destination !== filters.destination) {
     return false;
   }
+
+  if (filters.origin !== null && trip.candidate.origin !== filters.origin) return false;
 
   return true;
 }

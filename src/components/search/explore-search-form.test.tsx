@@ -193,7 +193,9 @@ describe('the explorer form', () => {
     const sentByExplore = submission(exploreForm);
 
     // Every parameter the explorer sends is one Discover sends, with the same value.
+    // The one exception is the marker that says this form held the places to their limits.
     for (const [name, value] of Object.entries(sentByExplore)) {
+      if (name === 'placeLimits') continue;
       expect(sentByDiscover[name], name).toBe(value);
     }
     // And the fields of the search itself are all there.

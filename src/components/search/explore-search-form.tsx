@@ -4,7 +4,7 @@ import type { SearchFormErrors } from '@/search/schema';
 import { LiveSearchForm } from '@/components/search/live-search';
 import { OWNED_FIELDS } from '@/components/search/live-fields';
 import type { AirportSuggestion } from '@/search/destination-names';
-import { DESTINATION_MISSING_MESSAGE } from '@/search/place-list';
+import { DESTINATION_MISSING_MESSAGE, PLACE_LIMIT_FIELD } from '@/search/place-list';
 
 /**
  * The explorer's search: Discover's questions, applied where the results are.
@@ -57,7 +57,10 @@ export function ExploreSearchForm({
       className="flex flex-col gap-3"
     >
       {Object.entries(values).map(([name, value]) =>
-        typeof value === 'string' && name !== 'edit' && !OWNED_FIELDS.includes(name) ? (
+        typeof value === 'string' &&
+        name !== 'edit' &&
+        name !== PLACE_LIMIT_FIELD &&
+        !OWNED_FIELDS.includes(name) ? (
           <input key={name} type="hidden" name={name} value={value} />
         ) : null,
       )}

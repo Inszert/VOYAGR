@@ -20,6 +20,13 @@ export const MAX_DESTINATIONS = 10;
 /** The word for "anywhere we can price". Equal to `ANYWHERE` in schema.ts, kept here so this file stays import-free. */
 export const ANYWHERE_WORD = 'anywhere';
 
+/**
+ * The search form marks what it submits with this field, and only that submission is held to ten
+ * destinations. A saved watch, the snapshot and any link someone built by hand carry the places they
+ * were made with, however many: a limit on the form is not a reason to refuse a link.
+ */
+export const PLACE_LIMIT_FIELD = 'placeLimits';
+
 export type PlaceField = 'origins' | 'destinations';
 
 export const PLACE_LIMITS: Readonly<Record<PlaceField, number>> = {

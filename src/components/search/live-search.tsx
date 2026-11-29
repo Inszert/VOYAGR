@@ -100,6 +100,7 @@ export function liveSearchQuery(
   }
   if (places) {
     params.delete('fDest');
+    params.delete('fOrigin');
     params.delete('fDates');
   }
 
