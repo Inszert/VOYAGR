@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { BestOptionsList } from '@/components/search/best-options-list';
+import { BestOptionsList, type PlacePhoto } from '@/components/search/best-options-list';
 import type { PairRef, PricedCandidate } from '@/core/best-options';
 
 /**
@@ -24,6 +24,7 @@ export interface BestOptionsBlockProps {
   /** In words: how many combinations were checked and how many are waiting. */
   summary: string;
   selected?: PairRef | null;
+  places?: Readonly<Record<string, PlacePhoto>>;
 }
 
 export function BestOptionsBlock({
@@ -33,6 +34,7 @@ export function BestOptionsBlock({
   query,
   summary,
   selected = null,
+  places = {},
 }: BestOptionsBlockProps) {
   const router = useRouter();
 
@@ -67,6 +69,7 @@ export function BestOptionsBlock({
         onSelect={select}
         compareHref={compareHref}
         selected={selected}
+        places={places}
       />
       <p role="status" className="text-ink-muted text-sm">
         {summary}

@@ -615,3 +615,10 @@ Current numbers (2026-11-17, superseding the figures above for present-tense use
 Owner: production host and env, Resend domain, Redis, Postgres, the cookie-consent decision, a
 priced hotel feed key. Code: places data and "things to do", more partners, trip invites, cookie
 consent, hero video, a browser review of every screen, security review.
+
+### Best-options photos
+
+Each best-options row leads with a destination thumbnail (84x56 on a phone, 108x72 on desktop, fixed
+box, lazy, async decode, alt "Photo of <city>") from the same imagery map the globe cards use, or a
+tier-coloured monogram tile of the same size when there is none. Credits sit in a "Photograph credits"
+disclosure under the list. Presentation only; no provider or search change.

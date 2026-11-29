@@ -128,4 +128,44 @@ describe('BestOptionsList', () => {
     expect(within(rows[0]!).getAllByRole('link')).toHaveLength(1);
     expect(rows[3]!.textContent?.match(/no price yet, check once/gi)).toHaveLength(1);
   });
+
+  it('shows a photo with the city in its alt text, and a same-size monogram where there is none', () => {
+    setup({
+      places: {
+        AYT: {
+          name: 'Antalya',
+          image: {
+            url: '/api/imagery/AYT',
+            width: 1200,
+            height: 800,
+            credit: {
+              author: 'A. Photographer',
+              licence: 'CC BY 4.0',
+              pageUrl: 'https://commons.wikimedia.org/x',
+            },
+          },
+        },
+        MLA: { name: 'Malta', image: null },
+      },
+    });
+    const rows = screen.getAllByRole('listitem');
+    const ayt = rows.find((li) => li.textContent?.includes('VIE to AYT'))!;
+    const img = within(ayt).getByRole('img', { name: 'Photo of Antalya' });
+    expect(img).toHaveAttribute('loading', 'lazy');
+    expect(img).toHaveAttribute('decoding', 'async');
+    expect(within(ayt).queryByTestId('place-monogram')).toBeNull();
+
+    const mla = rows.find((li) => li.textContent?.includes('BUD to MLA'))!;
+    expect(within(mla).queryByRole('img')).toBeNull();
+    const tile = within(mla).getByTestId('place-monogram');
+    expect(tile).toHaveTextContent('M');
+    expect(tile.className).toContain('h-14');
+    expect(tile.className).toContain('w-[84px]');
+    expect(img.parentElement!.className).toContain('h-14');
+    expect(img.parentElement!.className).toContain('w-[84px]');
+
+    expect(screen.getAllByRole('list').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { pressed: false }).length).toBe(4);
+    expect(screen.getByText('Photograph credits')).toBeInTheDocument();
+  });
 });

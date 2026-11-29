@@ -39,7 +39,7 @@ import { saveSearchAction } from '@/app/actions/watches';
 import { firstValues, loadStagePage } from '@/discovery/load-stage';
 import { airportCodesIn } from '@/discovery/live-search';
 import { withQuery } from '@/discovery/stage-data';
-import { resolveImagery } from '@/providers/imagery';
+import { imageryUrlFor, resolveImagery } from '@/providers/imagery';
 import { getActiveDataSource } from '@/providers/request-source';
 import { loadStayLinksForTrips } from '@/search/stays/stay-links';
 import { offersForTrip } from '@/booking/partners';
@@ -416,6 +416,25 @@ export default async function ExplorePage({
                 now={bestOptions.now}
                 query={query}
                 summary={bestOptions.summary}
+                places={Object.fromEntries(
+                  stage.cards.map((card) => {
+                    const image = images.get(card.point.destination) ?? null;
+                    return [
+                      card.point.destination,
+                      {
+                        name: card.point.name,
+                        image: image
+                          ? {
+                              url: imageryUrlFor(card.point.destination),
+                              width: image.width,
+                              height: image.height,
+                              credit: image.credit,
+                            }
+                          : null,
+                      },
+                    ];
+                  }),
+                )}
                 selected={
                   page.filters?.origin && page.filters.destination
                     ? { origin: page.filters.origin, destination: page.filters.destination }
