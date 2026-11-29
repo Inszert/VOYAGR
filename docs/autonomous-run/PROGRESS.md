@@ -188,3 +188,11 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 | search: puts every price on the globe (count 28 vs 33) | flaky | count priced pins only, toHaveCount | f21cd98 |
 | explore: keeps the ranking and the country in the URL | flaky (passes alone and in the full run) | none; no failure reproduced | none |
 | search: narrows to a destination (mobile-chrome) | unresolved | globe label layout hides every chip at 412px; off limits | none |
+
+## Reviewer fixes (2026-11-29)
+- Unknown airport code (blocks launch): `parseSearchForm` takes `isAirport`; the explorer passes `isKnownAirport` (catalogue). An unknown code is a field error on its own field ("QQQ is not an airport we know. Pick one from the list."), the other codes stay in the address, and `loadBestOptions` also drops unknown codes before any Kiwi call. Commit be04e40.
+- Place chips: no empty role=alert (rendered only with text, aria-live removed); Enter on partly typed text picks the highlighted suggestion, else keeps the text and says "Pick a place from the list." Commit d371698.
+- Unused eslint-disable in return-to.ts removed (ec0a251).
+- Window budget: the expiry is set on the first increment and retried on later calls until it takes (5cf363c).
+- Globe chips at 412 px: NOT fixed (see DECISIONS.md).
+- Checks: tsc 0, eslint 0, vitest (components, search, lib, discovery, auth) 1563 passed.
