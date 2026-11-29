@@ -107,9 +107,9 @@ export const NumberStepperField = React.forwardRef<HTMLInputElement, NumberStepp
               // still eat clicks in the same corner as the real ones.
               '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
               bare
-                ? 'h-7 truncate border-0 bg-transparent p-0 pr-9 focus:outline-none'
+                ? 'h-7 truncate border-0 bg-transparent p-0 pr-24 focus:outline-none'
                 : cn(
-                    'bg-surface-raised h-11 rounded-(--radius-control) border py-3 pr-11 pl-3',
+                    'bg-surface-raised h-11 rounded-(--radius-control) border py-3 pr-24 pl-3',
                     error ? 'border-critical-500' : 'border-border-strong',
                   ),
               className,
@@ -117,37 +117,35 @@ export const NumberStepperField = React.forwardRef<HTMLInputElement, NumberStepp
             {...props}
           />
 
-          <div
-            className={cn(
-              'absolute top-1/2 right-0 flex -translate-y-1/2 flex-col',
-              bare ? 'gap-0' : 'mr-1.5 gap-px',
-            )}
-          >
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => step('up')}
-              aria-label={`Increase ${label.toLowerCase()}`}
-              className={cn(
-                'text-dim hover:text-text focus-visible:outline-accent-ink grid place-items-center',
-                'disabled:pointer-events-none disabled:opacity-30',
-                bare ? 'size-4' : 'size-5 rounded-t-[4px]',
-              )}
-            >
-              <Icon name="chevron-up" className="size-3" />
-            </button>
+          {/*
+            Two 44px targets side by side, not two 16px arrows stacked. A stacked
+            pair has to share the height of one field, which can never be two
+            touch targets; side by side each one is full height of its own.
+          */}
+          <div className={cn('absolute top-1/2 right-0 flex -translate-y-1/2', bare ? '' : 'mr-1')}>
             <button
               type="button"
               tabIndex={-1}
               onClick={() => step('down')}
               aria-label={`Decrease ${label.toLowerCase()}`}
               className={cn(
-                'text-dim hover:text-text focus-visible:outline-accent-ink grid place-items-center',
+                'text-dim hover:text-text focus-visible:outline-accent-ink grid size-11 place-items-center rounded-(--radius-control)',
                 'disabled:pointer-events-none disabled:opacity-30',
-                bare ? 'size-4' : 'size-5 rounded-b-[4px]',
               )}
             >
-              <Icon name="chevron-down" className="size-3" />
+              <Icon name="minus" className="size-4" />
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => step('up')}
+              aria-label={`Increase ${label.toLowerCase()}`}
+              className={cn(
+                'text-dim hover:text-text focus-visible:outline-accent-ink grid size-11 place-items-center rounded-(--radius-control)',
+                'disabled:pointer-events-none disabled:opacity-30',
+              )}
+            >
+              <Icon name="plus" className="size-4" />
             </button>
           </div>
         </div>

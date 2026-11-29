@@ -13,6 +13,7 @@ import type { DataProvenance, SourceAttribution } from '@/core/trip/provenance';
 import { bandFor, monthName, sunLatitude, type SurfaceKind } from '@/discovery/seasons';
 import type { SkyCondition } from '@/discovery/sky-condition';
 import { CHIP_TIER_LABEL, type ChipTier } from '@/discovery/chip-tier';
+import { pinProvenance } from '@/discovery/pin-provenance';
 import {
   routeDashPattern,
   buildGlobeStyle,
@@ -563,6 +564,7 @@ export function GlobeStage({
   seasonPreviewDate = null,
   regionsUrl,
   provenance,
+  sources,
   countryCounts,
   selectedCountry,
   navigation,
@@ -571,6 +573,7 @@ export function GlobeStage({
   onRouteSelect,
 }: GlobeStageProps) {
   const router = useRouter();
+  const pinNote = pinProvenance(provenance, sources);
   const container = React.useRef<HTMLDivElement>(null);
   /** The box the sphere is measured against, and where its CSS variables live. */
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -3641,10 +3644,15 @@ export function GlobeStage({
                   {/*
                     No badge on a pin. Honesty is in the words around the
                     globe: "from" in front of every price, the line under the
-                    hero, and the updated-ago line. A demo pin still says so
-                    to a screen reader.
+                    hero, and the updated-ago line. The pin's own word follows
+                    where its figure came from (`pinProvenance`): demo only
+                    where a fixture answered, never inherited from the page.
                   */}
-                  {provenance === 'mock' ? <span className="sr-only"> (demo data)</span> : null}
+                  {pinNote.showVisibly ? (
+                    <span className="voyagr-chip-tier">{pinNote.word}</span>
+                  ) : (
+                    <span className="sr-only">, {pinNote.word}</span>
+                  )}
                 </span>
               ) : null}
             </span>
