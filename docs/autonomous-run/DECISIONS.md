@@ -222,7 +222,12 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 
 ## 2026-11-29 Landing polish (Job 5 follow-up)
 - Phone fold: shorter promise on a phone (`PROMISE_SHORT`, the full sentence from `sm`), headline 30px, no top padding in the hero column, and Leaving/Back side by side in a bare date range (shared `DateRangeField`, so Explore's phone form is a row shorter too). Search button bottom edge at 390x844: 799 px before, 670 px after.
-- Cookie card: bottom-right from `xl` (1280), over the globe, because the form, button and quick starts are on the left; on a phone it is about 130 px tall (13px text) and the Search button ends 29 px above it. Equal-weight Decline and Accept unchanged. Below `xl` it stays bottom-left and can cover the quick starts of a first visit; the body already reserves `--consent-h` at the end of the page.
+- Cookie card: bottom-right from `xl` (1280), over the globe, because the form, button and quick starts are on the left; on a phone it is about 130 px tall (13px text) and the Search button ends 29 px above it. Equal-weight Decline and Accept unchanged. (Superseded, see below.)
 - Focus: the search's borderless inputs (From/To chips input, travellers, dates) had no ring. Restored with an unlayered `.voyagr-search input:focus-visible` rule in globals.css (unlayered, so it beats `focus:outline-none`).
 - Open Graph: PNG, not SVG, because Facebook, LinkedIn, Slack and X do not render an SVG og:image. `scripts/generate-og.mjs` draws an SVG from the tokens and rasterises it with Playwright (already a dev dependency); output `public/og/landing.png`, 1200x630, no price on it.
 - Tests: none changed; all existing assertions still hold.
+
+## Cookie card below 1280 px: in the flow, after the footer
+- Chose the smallest change that is true at scroll 0: below `xl` the card is no longer `fixed`; it sits in the document flow after the footer (`xl:fixed xl:right-4 xl:bottom-4` unchanged above 1280). Reserving bottom space in the hero cannot work, because the hero is taller than the screen on a phone and a fixed card covers whatever is at the bottom of the first screen. A bottom sheet has the same problem.
+- Cost: on a first visit below 1280 the card is below the fold, not on the first screen. Nothing runs before Accept (Travelpayouts loads only after it), so an unseen card never switches tracking on. The footer's "Cookie settings" still reopens it.
+- Decline and Accept unchanged (equal weight, 44 px, normal tab order, no focus trap). `--consent-h` is now published only while the card is fixed, so no empty band is left under an in-flow card.

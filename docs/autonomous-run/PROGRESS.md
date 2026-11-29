@@ -163,3 +163,10 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Not verified: the full end-to-end suite on the final head. The run was stopped by the system for low memory (not by a test failure). Re-run with `npx playwright test --workers=4` once memory is free.
 - Not done: Lighthouse score (no runner installed; needs a production server and the lighthouse package); the reviewer pass (needs browser time); contact address for the footer (needs your address); cookie card still covers part of the presets below 1280 px on a first visit; Popular right now is empty locally because local mode stores no real prices; Railway steps (database, variables) are in HANDOFF.md from 5d02000 and still apply.
 - Real Kiwi evidence: VIE to AYT rendered prices (2.1 s); MLA with maxBudget rendered after the background search finished (1.5 s warm); best-options curl: 9 priced rows, 4.6 to 6.4 s cold.
+
+### Cookie card below 1280 px (N10 item 5), first visit, http://localhost:3300/
+Card is in the flow after the footer below xl. Rectangles [left, top, right, bottom], page coordinates, measured with getBoundingClientRect.
+- 1024x768: card [12,3874,460,4005]; Search trips [48,587,784,643]; presets end at y 755. Intersections: none. Before: card [16,598,352,752] covered two presets and Search.
+- 768x1024: card [12,4003,460,4134]; Search trips [48,577,720,633]; presets end at y 745. Intersections: none. Before: card [16,854,352,1008] covered date fields.
+- 390x844: card [12,4832,378,4946]; Search trips [20,622,370,670]; presets end at y 886. Intersections: none. Before: card [12,699,348,832] covered two presets.
+Screenshots: landing-cookie-after-1024.png, -768.png, -390.png (first screen; card is below the fold by design).

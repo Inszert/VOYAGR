@@ -65,13 +65,22 @@ export function ConsentBanner({ initialChoice }: ConsentBannerProps) {
       return;
     }
 
-    const publish = () => root.style.setProperty('--consent-h', `${element.offsetHeight + 16}px`);
+    // Only a fixed card covers the page; one in the flow already has its own room.
+    const publish = () => {
+      if (getComputedStyle(element).position === 'fixed') {
+        root.style.setProperty('--consent-h', `${element.offsetHeight + 16}px`);
+      } else {
+        root.style.removeProperty('--consent-h');
+      }
+    };
     publish();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
     observer?.observe(element);
+    window.addEventListener('resize', publish);
 
     return () => {
       observer?.disconnect();
+      window.removeEventListener('resize', publish);
       root.style.removeProperty('--consent-h');
     };
   }, [visible]);
@@ -108,10 +117,10 @@ export function ConsentBanner({ initialChoice }: ConsentBannerProps) {
       ref={ref}
       role="region"
       aria-label="Cookies"
-      // A compact card, not a bar across the page. On a wide screen it sits bottom-right, over the
-      // globe, because the form, the Search button and the quick starts are on the left. On a phone
-      // it is short enough (about 130px) that the Search button stays above it.
-      className="bg-panel border-hairline fixed bottom-3 left-3 z-40 w-[min(21rem,calc(100vw-1.5rem))] rounded-(--radius-card) border p-3 shadow-[0_8px_32px_rgb(0_0_0/0.45)] sm:bottom-4 sm:left-4 sm:p-4 xl:right-4 xl:left-auto"
+      // A compact card. From 1280px it floats bottom-right over the globe, because the form, the
+      // Search button and the quick starts are on the left. Below that, anything fixed to a corner
+      // lands on them, so it sits in the flow after the footer instead: it never covers the form.
+      className="bg-panel border-hairline z-40 mx-3 mt-3 mb-3 rounded-(--radius-card) border p-3 shadow-[0_8px_32px_rgb(0_0_0/0.45)] sm:max-w-md sm:p-4 xl:fixed xl:right-4 xl:bottom-4 xl:left-auto xl:m-0 xl:w-[21rem] xl:max-w-none"
     >
       <p className="text-text text-[13px] leading-[1.45] sm:text-sm sm:leading-relaxed">
         One partner script (Travelpayouts) tracks bookings made through our links. We build no ads
