@@ -54,6 +54,8 @@ export interface BestOptionsListProps {
   initialSort?: BestOptionsSort;
   /** Rows shown before "Show all". */
   limit?: number;
+  /** The pair the page is showing, if any. */
+  selected?: PairRef | null;
 }
 
 export function BestOptionsList({
@@ -64,6 +66,7 @@ export function BestOptionsList({
   compareHref,
   initialSort = 'price',
   limit = 10,
+  selected = null,
 }: BestOptionsListProps) {
   const [sort, setSort] = React.useState<BestOptionsSort>(initialSort);
   const [all, setAll] = React.useState(false);
@@ -95,7 +98,17 @@ export function BestOptionsList({
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((row) => (
-            <Row key={row.key} row={row} onSelect={onSelect} compareHref={compareHref} />
+            <Row
+              key={row.key}
+              row={row}
+              selected={
+                selected !== null &&
+                selected.origin === row.origin &&
+                selected.destination === row.destination
+              }
+              onSelect={onSelect}
+              compareHref={compareHref}
+            />
           ))}
         </ul>
       )}
@@ -117,10 +130,12 @@ export function BestOptionsList({
 
 function Row({
   row,
+  selected,
   onSelect,
   compareHref,
 }: {
   row: BestOptionRow;
+  selected: boolean;
   onSelect: (pair: PairRef) => void;
   compareHref: (pair: PairRef) => string;
 }) {
@@ -131,11 +146,13 @@ function Row({
     <li
       className={
         'border-border bg-surface-raised flex flex-wrap items-stretch gap-2 rounded-(--radius-card) border p-1 ' +
-        (row.priced ? '' : 'opacity-70')
+        (row.priced ? '' : 'opacity-70 ') +
+        (selected ? 'border-tint-ink' : '')
       }
     >
       <button
         type="button"
+        aria-pressed={selected}
         onClick={() => onSelect(pair)}
         className="hover:bg-surface-sunken flex min-h-11 min-w-0 flex-1 flex-col gap-1 rounded-(--radius-control) p-2 text-left"
       >

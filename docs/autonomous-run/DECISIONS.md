@@ -198,3 +198,11 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Enter: with a suggestion open it picks; a whole known code typed picks; otherwise Enter submits when valid. An empty required field is refused by the browser's `invalid` event and the message appears beside the field with focus on its box.
 - Dates: the existing `DateRangeField` already uses `<input type="date">` with real labels (native picker on a phone) plus the calendar button. No change.
 - Remove buttons are 44 px square (`size-11`) inside a 32 px chip, overlapping its vertical padding by 6 px each side.
+
+## Job 3 C: best options on Explore (2026-11-29)
+- The best-options call is not the adapter's `searchFlights`: kiwi-mcp.ts cannot send `one_for_city` or a date range and is not ours to edit now. A small provider inside `best-options-loader.ts` sends the call and reuses the adapter's exported parser; the read path is unchanged. Storage key: origin, the window dates, and `AYT,MLA,SPU@4-14` (sorted codes and nights) in the destination column (TEXT).
+- Cap and budget: 6 live calls per page view, counted before the call; a refused lookup falls back to storage or `no_data`, so the pair stays in the list as unpriced. After 1.5 s the page uses storage only for places still answering; their call keeps running and lands in storage.
+- A pair is read from the offer's own first and last airports, and only pairs that were asked for are kept.
+- Choosing a row sets `fOrigin` and `fDest`. `fOrigin` is a new filter (same kind as `fDest`), cleared when From or To changes.
+- Watch-link regression: Job 3 A set `limitDestinations` for every stage page, so a saved watch with more than 10 destinations opened with the limit message. The limit now requires the form's `placeLimits=1` field; the chips field already caps at 10 in the browser. Test changed: `explore-search-form.test.tsx` "same parameters as Discover" now allows that one extra field, because only the explorer form sends it.
+- The block shows only for more than one pair; a single pair is the existing results.

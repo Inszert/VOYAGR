@@ -27,12 +27,16 @@ import { stageNoticeText } from '@/discovery/stage-notice';
 import { withDeadlineOr } from '@/lib/deadline';
 import { findHubSaving } from '@/search/hub-saving';
 import { SearchResults } from '@/components/search/search-results';
+import { BestOptionsBlock } from '@/components/search/best-options-block';
+import { BEST_OPTIONS_BUDGET_MS, type BestOptionsLoad } from '@/search/best-options-loader';
+import { bestOptionsAvailable, loadBestOptionsForPage } from '@/search/best-options-runtime';
 import { WhatToDo } from '@/components/search/what-to-do';
 import { FlexDatesSection, loadFlexForTrip } from '@/components/search/flex-dates-section';
 import { loadExploreFlex } from '@/search/explore-flex';
 import { SaveSearchForm } from '@/components/watches/save-search-form';
 import { saveSearchAction } from '@/app/actions/watches';
 import { firstValues, loadStagePage } from '@/discovery/load-stage';
+import { airportCodesIn } from '@/discovery/live-search';
 import { withQuery } from '@/discovery/stage-data';
 import { resolveImagery } from '@/providers/imagery';
 import { getActiveDataSource } from '@/providers/request-source';
@@ -78,6 +82,11 @@ function suggestedSearchName(values: Record<string, string | undefined>): string
 
   if (destinations && from) return `${destinations} in ${from}`;
   return destinations || 'Saved search';
+}
+
+/** The To field says Anywhere, so there is no list of named places to rank. */
+function anywhereAsked(values: Record<string, string | undefined>): boolean {
+  return isAnywhere(values.destinations);
 }
 
 const AIRPORT = /^[A-Z]{3}$/;
@@ -182,7 +191,30 @@ export default async function ExplorePage({
   const strip = page.outcome
     ? flexTrip(values, page.outcome, page.outcome.diagnostics.plan.currency)
     : null;
-  const [imagesRead, stayLinks, planTrips, hubSaving, flexRead] = await Promise.all([
+  /*
+   * Best options: one row per origin to destination pair. Only for a search with named places and
+   * more than one pair, on real Kiwi prices. Read from storage first; a live check is bounded by
+   * the loader's own budget and its per-visit cap, so this never holds the page longer than the rest.
+   */
+  const bestPlaces =
+    page.profile && !anywhereAsked(values) ? airportCodesIn(values.destinations) : [];
+  const bestRequest =
+    page.profile &&
+    bestPlaces.length > 0 &&
+    page.profile.origins.length * bestPlaces.length > 1 &&
+    bestOptionsAvailable(page.dataSource.effective)
+      ? {
+          origins: page.profile.origins,
+          destinations: bestPlaces,
+          earliestDeparture: page.profile.earliestDeparture,
+          latestReturn: page.profile.latestReturn,
+          minNights: page.profile.minNights,
+          maxNights: page.profile.maxNights,
+          passengers: page.profile.passengers,
+          currency: page.profile.maxBudget.currency,
+        }
+      : null;
+  const [imagesRead, stayLinks, planTrips, hubSaving, flexRead, bestOptions] = await Promise.all([
     withDeadlineOr(
       resolveImagery(stage.cards.map((card) => card.point.destination)),
       EXTRAS_BUDGET_MS,
@@ -239,6 +271,14 @@ export default async function ExplorePage({
       : Promise.resolve(null),
     // Month prices: stored only, bounded, and at most one line when any is missing.
     loadExploreFlex(strip ? () => loadFlexForTrip(strip, { storedOnly: true }) : null),
+    bestRequest
+      ? withDeadlineOr<BestOptionsLoad | null>(
+          loadBestOptionsForPage(bestRequest),
+          BEST_OPTIONS_BUDGET_MS + 500,
+          'best options',
+          null,
+        ).then((read) => read.value)
+      : Promise.resolve<BestOptionsLoad | null>(null),
   ]);
   const images = imagesRead;
   const query = new URLSearchParams(
@@ -367,6 +407,21 @@ export default async function ExplorePage({
                 className="mt-2"
               />
             </div>
+
+            {bestOptions && !picking ? (
+              <BestOptionsBlock
+                candidates={bestOptions.candidates}
+                pairs={bestOptions.pairs}
+                now={bestOptions.now}
+                query={query}
+                summary={bestOptions.summary}
+                selected={
+                  page.filters?.origin && page.filters.destination
+                    ? { origin: page.filters.origin, destination: page.filters.destination }
+                    : null
+                }
+              />
+            ) : null}
 
             {/*
               No form here. The search is stated in one line, and changing it
