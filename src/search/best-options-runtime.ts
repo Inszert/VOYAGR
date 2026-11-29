@@ -8,7 +8,7 @@ import {
   type BestOptionsLoad,
   type BestOptionsRequest,
 } from './best-options-loader';
-import { loadCountryPrices, type CountryPricesLoad } from './country-prices';
+import { loadCountryPrices, storedCountryOffers, type CountryPricesLoad } from './country-prices';
 import type { CountryPriceOffer } from '@/core/country-prices';
 import type { McpClient } from '@/providers/mcp/client';
 
@@ -42,6 +42,13 @@ export function loadBestOptionsForPage(request: BestOptionsRequest): Promise<Bes
 /** Whether the page may look for best options at all: real Kiwi prices only, never fixtures. */
 export function bestOptionsAvailable(effectiveSource: string): boolean {
   return effectiveSource === 'api' && getEnv().FLIGHT_PROVIDER === 'kiwi-mcp';
+}
+
+/** Anywhere's country list from storage alone: no client is built, no provider is asked. */
+export function loadStoredCountryPricesForPage(
+  request: Omit<BestOptionsRequest, 'destinations'>,
+): Promise<CountryPriceOffer[]> {
+  return storedCountryOffers(getRepositories().kiwiOffers, request);
 }
 
 /** Anywhere's country list: stored prices first, then live within the per-view cap of 6 calls. */

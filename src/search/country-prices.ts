@@ -10,6 +10,8 @@ import {
   type BestOptionsDeps,
   type BestOptionsRequest,
 } from './best-options-loader';
+import { asCountryOffers, loadStoredCandidates } from './stored-prices';
+import type { KiwiOffersRepository } from '@/db/repository';
 
 /**
  * Anywhere's first step: the cheapest countries reachable from the chosen departure airports.
@@ -60,6 +62,18 @@ export function representativeAirports(skip: ReadonlySet<string>, limit: number)
     .map((value) => value.code);
 }
 
+/**
+ * The countries the offers store already prices from these origins: no provider call at all.
+ * Rows are whatever Explore, Popular or the recommendation build stored; the cheapest per
+ * country is the grouping in `core/country-prices.ts`.
+ */
+export async function storedCountryOffers(
+  repository: KiwiOffersRepository,
+  request: Omit<BestOptionsRequest, 'destinations'>,
+): Promise<CountryPriceOffer[]> {
+  return asCountryOffers(await loadStoredCandidates(repository, request));
+}
+
 export interface CountryPricesLoad {
   readonly countries: readonly CountryPrice<CountryPriceOffer>[];
   readonly coverage: BestOptionsCoverage;
@@ -75,8 +89,11 @@ export async function loadCountryPrices(
   known: readonly CountryPriceOffer[] = [],
   destinationLimit = 40,
 ): Promise<CountryPricesLoad> {
+  // What storage already prices counts as known, so those countries cost no live call.
+  const stored = await storedCountryOffers(deps.repository, request);
+  const everything = [...known, ...stored];
   const covered = new Set(
-    known
+    everything
       .map((offer) => countryOfAirport(offer.destination))
       .filter((country): country is string => country !== null),
   );
@@ -87,5 +104,8 @@ export async function loadCountryPrices(
     total: c.total,
     stops: c.stops,
   }));
-  return { countries: countryPricesFromOffers([...known, ...found]), coverage: loaded.coverage };
+  return {
+    countries: countryPricesFromOffers([...everything, ...found]),
+    coverage: loaded.coverage,
+  };
 }
