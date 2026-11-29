@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { format, money } from '@/core/money';
 import { RouteWords } from '@/components/search/route-words';
-import { Skeleton } from '@/components/ui';
+import { Icon, Skeleton } from '@/components/ui';
 import type { RecommendationView } from '@/search/recommendations';
 
 /**
@@ -27,9 +27,17 @@ export interface RecommendationsListProps {
   names?: Readonly<Record<string, string>>;
   /** The origin the list was made for; with it each row says the trip in words. */
   origin?: string;
+  /** The search the "Compare dates" link carries along (a plain record: this is a client component). */
+  compareQuery?: Readonly<Record<string, string>>;
 }
 
-export function RecommendationsList({ initial, refresh, names, origin }: RecommendationsListProps) {
+export function RecommendationsList({
+  initial,
+  refresh,
+  names,
+  origin,
+  compareQuery,
+}: RecommendationsListProps) {
   const [view, setView] = useState(initial);
   const [refreshing, setRefreshing] = useState(initial.status !== 'fresh');
   const started = useRef(false);
@@ -59,7 +67,9 @@ export function RecommendationsList({ initial, refresh, names, origin }: Recomme
         ? 'No recommendations yet'
         : view.label;
 
-  const card = 'border-border bg-panel rounded-(--radius-card) border p-4';
+  const card = 'border-border bg-panel rounded-(--radius-card) border';
+  const hrefFor = (code: string) =>
+    `/explore?${new URLSearchParams({ ...compareQuery, origins: origin ?? '', destinations: code }).toString()}`;
   return (
     <section aria-labelledby="recommendations-heading" aria-busy={refreshing}>
       <h2 id="recommendations-heading" className="font-display text-ink text-[1.5rem] sm:text-2xl">
@@ -72,30 +82,39 @@ export function RecommendationsList({ initial, refresh, names, origin }: Recomme
         className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         style={{ minHeight: `${CARD_MIN_HEIGHT_REM}rem` }}
       >
-        {rows.map((item) => (
-          <li key={item.destination} className={`${card} flex flex-col gap-1`}>
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="text-ink min-w-0 text-base font-semibold">
-                {names?.[item.destination] ?? item.destination}
-              </span>
-              <span className="text-ink shrink-0 tabular-nums">
-                <span className="text-ink-muted mr-1 text-xs">from </span>
-                <span className="font-semibold">
+        {rows.map((item) => {
+          const name = names?.[item.destination] ?? item.destination;
+          return (
+            <li key={item.destination} className={`${card} flex flex-col gap-3 p-4`}>
+              <div>
+                <h3 className="font-display text-ink text-xl leading-tight">{name}</h3>
+                {origin ? (
+                  <RouteWords
+                    origin={origin}
+                    destination={item.destination}
+                    returnFrom={item.returnFrom ?? null}
+                    names={names}
+                  />
+                ) : null}
+              </div>
+              <p className="text-ink flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                <span className="text-ink-muted text-[13px]">from</span>
+                <span className="text-2xl leading-none font-semibold">
                   {format(money(item.priceMinor, item.currency))}
                 </span>
-              </span>
-            </span>
-            {origin ? (
-              <RouteWords
-                origin={origin}
-                destination={item.destination}
-                returnFrom={item.returnFrom ?? null}
-                names={names}
-              />
-            ) : null}
-            <span className="text-ink-muted mt-1 text-xs">{view.label}</span>
-          </li>
-        ))}
+              </p>
+              <p className="text-ink-muted text-sm">{view.label}</p>
+              <a
+                href={hrefFor(item.destination)}
+                className="text-accent-ink mt-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Compare dates
+                <span className="sr-only"> for {name}</span>
+                <Icon name="arrow-right" size={1} className="size-4" />
+              </a>
+            </li>
+          );
+        })}
         {!refreshing && rows.length === 0 ? (
           <li className="border-border text-ink-muted flex items-center rounded-(--radius-card) border border-dashed p-4 text-sm sm:col-span-2 lg:col-span-3">
             No recommended trips to show yet.

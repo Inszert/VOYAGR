@@ -95,4 +95,39 @@ describe('RecommendationsList', () => {
       'KSC → BCN · return airport not stated',
     ]);
   });
+
+  it('gives every card a labelled Compare dates link, a heading, a price and its age', () => {
+    render(
+      <RecommendationsList
+        initial={fresh}
+        refresh={async () => fresh}
+        origin="VIE"
+        names={{ BCN: 'Barcelona', LIS: 'Lisbon' }}
+        compareQuery={{ currency: 'EUR' }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Barcelona' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: /Compare datess*for Lisbon/ });
+    expect(link.getAttribute('href')).toBe('/explore?currency=EUR&origins=VIE&destinations=LIS');
+    expect(screen.getAllByRole('link', { name: /^Compare datess*for / })).toHaveLength(2);
+    expect(screen.getByText(/80/)).toBeTruthy();
+    expect(screen.getAllByText('checked less than 1 h ago').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('home order', () => {
+  it('puts Popular right now before Recommended trips', async () => {
+    const { PopularNow } = await import('./popular-now');
+    render(
+      <>
+        <PopularNow cards={[]} originName="Vienna" tripLength="4 nights" compareHref={() => '/'} />
+        <RecommendationsList initial={fresh} refresh={async () => fresh} />
+      </>,
+    );
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf('Popular right now')).toBeGreaterThanOrEqual(0);
+    expect(headings.indexOf('Popular right now')).toBeLessThan(
+      headings.indexOf('Recommended trips'),
+    );
+  });
 });

@@ -379,11 +379,20 @@ export default async function DiscoverPage({
         action="/explore"
       />
 
+      <PopularNow
+        cards={popular}
+        originName={originName}
+        originCode={recoOrigin}
+        tripLength={tripLength}
+        compareHref={popularCompareHref}
+      />
+
       {recoView ? (
         <Container size="wide" className="py-8">
           <RecommendationsList
             initial={recoView}
             origin={recoOrigin}
+            compareQuery={page.formDefaults}
             refresh={refreshRecommendations.bind(null, recoOrigin)}
             names={{
               ...resolveDestinationNames([
@@ -396,14 +405,6 @@ export default async function DiscoverPage({
           />
         </Container>
       ) : null}
-
-      <PopularNow
-        cards={popular}
-        originName={originName}
-        originCode={recoOrigin}
-        tripLength={tripLength}
-        compareHref={popularCompareHref}
-      />
 
       <NearbyStrip
         originName={nearbyOriginName}
