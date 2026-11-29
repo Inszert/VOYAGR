@@ -7,10 +7,13 @@ import { createLimiter } from '@/lib/concurrency';
 import { AppError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import type { McpClient } from '@/providers/mcp/client';
+import { mapReturnItinerary, parseSearchFlight } from '@/providers/flights/kiwi-mcp';
+import type { FlightOffer } from '@/core/trip/types';
 import {
   BEST_OPTIONS_MAX_LIVE_CALLS,
   destinationKey,
   loadBestOptions,
+  storeRealPairs,
   type BestOptionsDeps,
   type BestOptionsRequest,
 } from './best-options-loader';
@@ -207,5 +210,59 @@ describe('loadBestOptions', () => {
 
   it('keys storage by the sorted places and the nights', () => {
     expect(destinationKey(['spu', 'AYT', 'MLA', 'AYT'], 4, 14)).toBe('AYT,MLA,SPU@4-14');
+  });
+
+  it('stores a live answer under its real pair, so another page can find it', async () => {
+    const { deps } = setup();
+    const result = await loadBestOptions(
+      { ...REQUEST, origins: ['VIE'], destinations: ['AYT'] },
+      deps,
+    );
+    const first = result.candidates[0]!;
+    const row = await deps.repository.get({
+      origin: 'VIE',
+      destination: 'AYT',
+      departureDate: first.departureDate,
+      returnDate: first.returnDate,
+      adults: REQUEST.passengers,
+      currency: 'EUR',
+    });
+    expect(row).not.toBeNull();
+  });
+});
+
+describe('storeRealPairs', () => {
+  function offerTo(destination: string): FlightOffer {
+    const parsed = parseSearchFlight<FlightOffer>(
+      FIXTURE,
+      '2026-11-01T00:00:00.000Z',
+      mapReturnItinerary,
+    );
+    if ('failed' in parsed) throw new Error('fixture unusable');
+    const offer = structuredClone(parsed.items[0]!);
+    offer.outbound.segments[offer.outbound.segments.length - 1]!.destination = destination;
+    offer.inbound.segments[0]!.origin = destination;
+    return offer;
+  }
+
+  it('writes one row per real pair: after an answer for AYT and MLA, both exist', async () => {
+    const repository = createMemoryRepositories().kiwiOffers;
+    const ayt = offerTo('AYT');
+    const mla = offerTo('MLA');
+
+    const stored = await storeRealPairs(repository, [ayt, mla], 2, '2026-11-01T00:00:00.000Z');
+
+    expect(stored).toBe(2);
+    const rows = await repository.listDepartingBefore('2100-01-01');
+    expect(rows.map((r) => r.destination).sort()).toEqual(['AYT', 'MLA']);
+    expect(rows.every((r) => r.origin === 'VIE' && r.adults === 2)).toBe(true);
+  });
+
+  it('never stores a route that touches no home airport', async () => {
+    const repository = createMemoryRepositories().kiwiOffers;
+    const offer = offerTo('MLA');
+    offer.outbound.segments[0]!.origin = 'LHR';
+    offer.inbound.segments[offer.inbound.segments.length - 1]!.destination = 'LHR';
+    expect(await storeRealPairs(repository, [offer], 1, '2026-11-01T00:00:00.000Z')).toBe(0);
   });
 });

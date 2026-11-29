@@ -17,7 +17,12 @@ import type { Limiter } from '@/lib/concurrency';
 import { err, ok } from '@/lib/result';
 import { getLogger } from '@/lib/logger';
 import { mapReturnItinerary, parseSearchFlight, toKiwiDate } from '@/providers/flights/kiwi-mcp';
-import { KiwiReadPath, type KiwiLookupResult } from '@/providers/flights/kiwi-read-path';
+import {
+  KIWI_OFFERS_SCHEMA_VERSION,
+  KiwiReadPath,
+  type KiwiLookupResult,
+} from '@/providers/flights/kiwi-read-path';
+import { isHomeRoute } from '@/core/home-airports';
 import type { McpClient } from '@/providers/mcp/client';
 import type {
   FlightProvider,
@@ -265,6 +270,42 @@ export function candidateFromOffer(offer: FlightOffer, passengers: number): Pric
   };
 }
 
+/**
+ * A live answer is stored under the group key (origin, "AYT,MLA@1-30"), which only the same
+ * page can find again. Each offer is also stored under its own real pair and dates, so a list of
+ * countries or a "popular" card can read it without knowing which group asked. Home routes only,
+ * like every other write to this store; a failed write never fails the page.
+ */
+export async function storeRealPairs(
+  repository: KiwiOffersRepository,
+  offers: readonly FlightOffer[],
+  passengers: number,
+  observedAt: string,
+): Promise<number> {
+  let stored = 0;
+  for (const offer of offers) {
+    const candidate = candidateFromOffer(offer, passengers);
+    if (!candidate || !isHomeRoute(candidate.origin, candidate.destination)) continue;
+    try {
+      await repository.put({
+        origin: candidate.origin,
+        destination: candidate.destination,
+        departureDate: candidate.departureDate,
+        returnDate: candidate.returnDate,
+        adults: passengers,
+        currency: offer.price.currency.toUpperCase(),
+        schemaVersion: KIWI_OFFERS_SCHEMA_VERSION,
+        offers: [offer],
+        observedAt,
+      });
+      stored += 1;
+    } catch (error) {
+      log.warn({ err: error }, 'best options pair write failed; the answer is still shown');
+    }
+  }
+  return stored;
+}
+
 export function describeCoverage(c: BestOptionsCoverage): string {
   const parts = [
     `${c.priced} of ${c.combinations} combination${c.combinations === 1 ? '' : 's'} checked, ${c.waiting} waiting for a price check.`,
@@ -320,7 +361,18 @@ export async function loadBestOptions(
   const answers = new Map<string, KiwiLookupResult>();
   const running = origins.map((origin) =>
     live.lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS }).then(
-      (result) => void answers.set(origin, result),
+      async (result) => {
+        // Only a fresh live answer is worth a row per pair; a stored one is already stored.
+        if (result.status !== 'no_data' && result.source === 'mcp') {
+          await storeRealPairs(
+            deps.repository,
+            result.offers,
+            request.passengers,
+            result.observedAt,
+          );
+        }
+        answers.set(origin, result);
+      },
       (error: unknown) => log.warn({ err: error }, 'best options lookup failed'),
     ),
   );
