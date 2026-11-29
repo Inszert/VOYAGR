@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { recordLandingEvent } from '@/app/actions/landing-events';
 import { guessOrigin, ORIGINS_STORAGE_KEY, parseStoredOrigins } from '@/discovery/origin-guess';
 
@@ -28,6 +28,7 @@ export function LandingMemory({
   hasSavedOrigin: boolean;
 }) {
   const router = useRouter();
+  const search = useSearchParams().toString();
 
   React.useEffect(() => {
     // Neither the address nor a saved home airport is a blank to be filled with a guess.
@@ -39,10 +40,15 @@ export function LandingMemory({
       navigator.languages ?? [navigator.language],
     );
     if (guess && guess !== serverOrigin) {
-      router.replace(`/?${new URLSearchParams({ edit: '1', origins: guess }).toString()}`, {
-        scroll: false,
-      });
+      // Everything else in the address rides along: a place chosen on the globe arrives here as
+      // `?edit=1&destinations=ARN`, and dropping it showed the airport for a moment and then Anywhere.
+      const next = new URLSearchParams(search);
+      next.set('edit', '1');
+      next.set('origins', guess);
+      router.replace(`/?${next.toString()}`, { scroll: false });
     }
+    // `search` is read once, at arrival; a later change of address is not a reason to redo this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasOriginInUrl, hasSavedOrigin, serverOrigin, router]);
 
   React.useEffect(() => {
