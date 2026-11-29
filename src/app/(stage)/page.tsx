@@ -240,7 +240,8 @@ export default async function DiscoverPage({
         x.distanceKm - y.distanceKm,
     )
     .slice(0, 4);
-  const nearbyNames = resolveDestinationNames(nearbyCodes.map((c) => c.code));
+  const nearbyNames = resolveDestinationNames([recoOrigin, ...nearbyCodes.map((c) => c.code)]);
+  const nearbyOriginName = nearbyNames[recoOrigin] ?? recoOrigin;
   const nearby = nearbyCodes.map((c) => ({ ...c, name: nearbyNames[c.code] ?? c.code }));
   const top = recommended?.candidate;
   const [saving, user] = await Promise.all([
@@ -342,33 +343,8 @@ export default async function DiscoverPage({
         action="/explore"
       />
 
-      <PopularNow
-        cards={popular}
-        originName={originName}
-        originCode={recoOrigin}
-        tripLength={tripLength}
-        compareHref={compareHref}
-      />
-
-      <NearbyStrip
-        originName={originName}
-        nearby={nearby}
-        saving={saving}
-        savingName={saving ? (resolveDestinationNames([saving.code])[saving.code] ?? null) : null}
-      />
-
-      <WatchCta signedIn={user !== null} />
-
-      <HowItWorks />
-
-      <TrustSection ageMs={page.updatedAgeMs} />
-
-      <Container size="wide" className="flex flex-col gap-1 py-3">
-        <StageStatus notice={page.unpriced ? null : page.notice} localMode={page.localMode} />
-      </Container>
-
       {recoView ? (
-        <Container size="wide" className="py-6">
+        <Container size="wide" className="py-8">
           <RecommendationsList
             initial={recoView}
             origin={recoOrigin}
@@ -384,6 +360,31 @@ export default async function DiscoverPage({
           />
         </Container>
       ) : null}
+
+      <PopularNow
+        cards={popular}
+        originName={originName}
+        originCode={recoOrigin}
+        tripLength={tripLength}
+        compareHref={compareHref}
+      />
+
+      <NearbyStrip
+        originName={nearbyOriginName}
+        nearby={nearby}
+        saving={saving}
+        savingName={saving ? (resolveDestinationNames([saving.code])[saving.code] ?? null) : null}
+      />
+
+      <WatchCta signedIn={user !== null} />
+
+      <HowItWorks />
+
+      <TrustSection ageMs={page.updatedAgeMs} />
+
+      <Container size="wide" className="flex flex-col gap-1 py-3">
+        <StageStatus notice={page.unpriced ? null : page.notice} localMode={page.localMode} />
+      </Container>
 
       <AllDestinations groups={destinationGroups()} />
 

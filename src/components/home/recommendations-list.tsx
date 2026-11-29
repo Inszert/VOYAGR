@@ -11,13 +11,13 @@ import type { RecommendationView } from '@/search/recommendations';
  *
  * The stored list is on screen at once. If it needs refreshing (`view.status !== 'fresh'`), `refresh`
  * runs once in the background; nothing here decides whether the MCP is called, the server does.
- * The list box has a fixed minimum height of `ROW_COUNT` rows, and while a refresh runs the rows
- * that are not yet known are skeletons of the same height, so the page below does not move when
+ * The list keeps a minimum height, and while a refresh runs the cards
+ * that are not yet known are skeletons, so the page below does not move when
  * the answer arrives. Prices are formatted from integer minor units; no arithmetic happens here.
  */
 
 export const RECOMMENDATION_ROW_COUNT = 5;
-const ROW_HEIGHT_REM = 6;
+const CARD_MIN_HEIGHT_REM = 8;
 
 export interface RecommendationsListProps {
   initial: RecommendationView;
@@ -59,55 +59,50 @@ export function RecommendationsList({ initial, refresh, names, origin }: Recomme
         ? 'No recommendations yet'
         : view.label;
 
+  const card = 'border-border bg-panel rounded-(--radius-card) border p-4';
   return (
     <section aria-labelledby="recommendations-heading" aria-busy={refreshing}>
-      <h2 id="recommendations-heading" className="text-lg font-semibold">
+      <h2 id="recommendations-heading" className="font-display text-ink text-[1.5rem] sm:text-2xl">
         Recommended trips
       </h2>
-      <p role="status" className="text-ink-muted text-sm">
+      <p role="status" className="text-ink-muted mt-1 text-sm">
         {note}
       </p>
       <ul
-        className="mt-3 flex flex-col gap-2"
-        style={{ minHeight: `${RECOMMENDATION_ROW_COUNT * ROW_HEIGHT_REM}rem` }}
+        className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        style={{ minHeight: `${CARD_MIN_HEIGHT_REM}rem` }}
       >
         {rows.map((item) => (
-          <li
-            key={item.destination}
-            className="border-border flex items-center justify-between rounded-(--radius-card) border px-4"
-            style={{ height: `${ROW_HEIGHT_REM - 0.5}rem` }}
-          >
-            <span className="flex min-w-0 flex-col">
-              <span>{names?.[item.destination] ?? item.destination}</span>
-              {origin ? (
-                <RouteWords
-                  origin={origin}
-                  destination={item.destination}
-                  returnFrom={item.returnFrom ?? null}
-                  names={names}
-                />
-              ) : null}
+          <li key={item.destination} className={`${card} flex flex-col gap-1`}>
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-ink min-w-0 text-base font-semibold">
+                {names?.[item.destination] ?? item.destination}
+              </span>
+              <span className="text-ink shrink-0 tabular-nums">
+                <span className="text-ink-muted mr-1 text-xs">from </span>
+                <span className="font-semibold">
+                  {format(money(item.priceMinor, item.currency))}
+                </span>
+              </span>
             </span>
-            <span className="tabular-nums">
-              <span className="text-ink-muted mr-1.5 text-xs">from</span>
-              {format(money(item.priceMinor, item.currency))}
-            </span>
+            {origin ? (
+              <RouteWords
+                origin={origin}
+                destination={item.destination}
+                returnFrom={item.returnFrom ?? null}
+                names={names}
+              />
+            ) : null}
+            <span className="text-ink-muted mt-1 text-xs">{view.label}</span>
           </li>
         ))}
         {!refreshing && rows.length === 0 ? (
-          <li
-            className="border-border text-ink-muted flex items-center rounded-(--radius-card) border border-dashed px-4 text-sm"
-            style={{ height: `${ROW_HEIGHT_REM - 0.5}rem` }}
-          >
+          <li className="border-border text-ink-muted flex items-center rounded-(--radius-card) border border-dashed p-4 text-sm sm:col-span-2 lg:col-span-3">
             No recommended trips to show yet.
           </li>
         ) : null}
         {Array.from({ length: placeholders }, (_, index) => (
-          <li
-            key={`placeholder-${index}`}
-            aria-hidden="true"
-            style={{ height: `${ROW_HEIGHT_REM - 0.5}rem` }}
-          >
+          <li key={`placeholder-${index}`} aria-hidden="true" className="h-32">
             <Skeleton className="h-full w-full rounded-(--radius-card)" />
           </li>
         ))}

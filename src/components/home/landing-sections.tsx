@@ -103,25 +103,28 @@ export function NearbyStrip({ originName, nearby, saving, savingName }: NearbySt
             estimate.
           </p>
         ) : (
-          <p className="text-ink-muted mt-2 max-w-[70ch] text-[15px] leading-relaxed">
-            We have no stored prices from nearby airports to compare yet, so we do not claim a
-            saving. Here is what getting to each one would cost on top.
-          </p>
+          <p className="text-ink-muted mt-2 text-[15px]">No stored prices to compare yet.</p>
         )}
 
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {nearby.map((airport) => (
             <li
               key={airport.code}
-              className="border-border bg-panel rounded-(--radius-card) border p-4 text-sm"
+              className="border-border bg-panel flex flex-col gap-2 rounded-(--radius-card) border p-4"
             >
-              <p className="text-ink font-medium">
-                {airport.name} ({airport.code})
+              <p className="text-ink flex items-baseline justify-between gap-2">
+                <span className="text-base font-semibold">{airport.name}</span>
+                <span className="text-ink-muted text-sm font-medium tabular-nums">
+                  {airport.code}
+                </span>
               </p>
-              <p className="text-ink-muted mt-1 tabular-nums">
-                About {airport.distanceKm} km from {originName}. Ground transfer{' '}
-                <span className="text-caution-ink font-medium">estimated</span> at{' '}
-                {format(airport.transferCost)}, about {airport.transferMinutes} minutes.
+              <p className="text-ink-muted text-sm tabular-nums">
+                About {airport.distanceKm} km from {originName}
+              </p>
+              <p className="border-border border-t pt-2 text-sm tabular-nums">
+                <span className="text-ink font-medium">{format(airport.transferCost)}</span>
+                <span className="text-ink-muted"> · about {airport.transferMinutes} min · </span>
+                <span className="text-caution-ink font-medium">estimated</span>
               </p>
             </li>
           ))}
@@ -131,8 +134,8 @@ export function NearbyStrip({ originName, nearby, saving, savingName }: NearbySt
           className="text-caution-ink mt-4 max-w-[70ch] text-sm leading-relaxed"
           data-warning={SELF_TRANSFER_WARNING_KEY}
         >
-          Self-transfer warning: the flight and the ride to a different airport are separate
-          bookings. If the ride is late and you miss your flight, nobody rebooks you.
+          Self-transfer: the flight and the ride are separate bookings. If the ride is late, nobody
+          rebooks you.
         </p>
       </Container>
     </section>
