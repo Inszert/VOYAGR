@@ -44,6 +44,8 @@ export interface PricedCandidate {
   travellers: number;
   /** True only when the total really includes the airport transfer. */
   transferIncluded: boolean;
+  /** Where the way back leaves from, when the stored offer says. Absent means not stated. */
+  returnFrom?: string | null;
   observedAt: IsoDateTime | null;
   providerId: string;
 }
@@ -76,6 +78,8 @@ export interface BestOptionRow {
   providerId: string | null;
   /** How many stored candidates this pair had. */
   candidateCount: number;
+  /** Where the way back leaves from; null when the offer did not say. */
+  returnFrom: string | null;
 }
 
 export const NO_PRICE_YET = 'no price yet, check once';
@@ -221,6 +225,7 @@ export function rankBestOptions(input: RankInput): BestOptionRow[] {
       ageMs: ageOf(c.observedAt, input.now),
       providerId: c.providerId,
       candidateCount: p.count,
+      returnFrom: c.returnFrom ?? null,
     };
   });
   priced.sort((a, b) => sortKey(sort, a, b));
@@ -250,6 +255,7 @@ export function rankBestOptions(input: RankInput): BestOptionRow[] {
       ageMs: null,
       providerId: null,
       candidateCount: 0,
+      returnFrom: null,
     });
   }
   unpriced.sort((a, b) => cmpStr(a.origin, b.origin) || cmpStr(a.destination, b.destination));

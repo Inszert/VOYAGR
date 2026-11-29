@@ -345,6 +345,7 @@ export default async function DiscoverPage({
       <PopularNow
         cards={popular}
         originName={originName}
+        originCode={recoOrigin}
         tripLength={tripLength}
         compareHref={compareHref}
       />

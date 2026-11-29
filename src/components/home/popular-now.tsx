@@ -1,6 +1,7 @@
 import { Container, Icon } from '@/components/ui';
 import { HomePicture } from './destination-card';
 import type { PopularNowCard } from './popular-now-data';
+import { RouteWords } from '@/components/search/route-words';
 
 /**
  * "Popular right now": stored, real prices only, cheapest first.
@@ -28,6 +29,8 @@ export interface PopularNowProps {
   originName: string;
   /** "4 to 14 nights", from the assumptions the prices were made for. */
   tripLength: string;
+  /** The origin's airport code; with it each card says stored or live in words. */
+  originCode?: string;
   /** Where each card's "Compare dates" goes. */
   compareHref: (code: string) => string;
 }
@@ -53,7 +56,13 @@ function Credit({ card }: { card: PopularNowCard['card'] }) {
   );
 }
 
-export function PopularNow({ cards, originName, tripLength, compareHref }: PopularNowProps) {
+export function PopularNow({
+  cards,
+  originName,
+  originCode,
+  tripLength,
+  compareHref,
+}: PopularNowProps) {
   return (
     <section aria-labelledby="popular-now-heading" className="home-scope bg-surface">
       <Container size="wide" className="py-12 lg:py-16">
@@ -92,6 +101,13 @@ export function PopularNow({ cards, originName, tripLength, compareHref }: Popul
                       From {originName} to {card.name}
                     </h3>
                     <p className="text-ink-muted text-sm">{card.country}</p>
+                    {originCode ? (
+                      <RouteWords
+                        origin={originCode}
+                        destination={card.code}
+                        names={{ [originCode]: originName, [card.code]: card.name }}
+                      />
+                    ) : null}
                   </div>
 
                   <p className="text-ink flex flex-wrap items-baseline gap-x-2 tabular-nums">

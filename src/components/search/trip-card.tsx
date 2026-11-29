@@ -19,6 +19,7 @@ import type { Alternative } from '@/search/alternatives';
 import type { DataProvenance, SourceAttribution } from '@/core/trip/provenance';
 import { summariseReasons, type TripReason } from '@/search/explain';
 import { RouteLine } from './route-line';
+import { RouteWords } from './route-words';
 import { CostBreakdown } from './cost-breakdown';
 import { ScoreExplanation } from './score-explanation';
 import { DateSwapPanel, SwapPanel } from './swap-panel';
@@ -410,6 +411,16 @@ export function TripCard({
             </span>
           </h3>
           {country ? <p className="mt-1 text-sm text-white/80">{country}</p> : null}
+          <RouteWords
+            onPicture
+            origin={candidate.flight.outbound.segments[0]?.origin ?? candidate.origin}
+            destination={candidate.flight.outbound.segments.at(-1)?.destination ?? ''}
+            returnFrom={candidate.flight.inbound.segments[0]?.origin ?? null}
+            names={{
+              [candidate.flight.outbound.segments.at(-1)?.destination ?? '']:
+                candidate.destinationName,
+            }}
+          />
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/85 tabular-nums">
             <Icon name="calendar" size={0.9} aria-hidden="true" />
             {shortDate(candidate.dates.departureDate)} to {shortDate(candidate.dates.returnDate)} ·{' '}

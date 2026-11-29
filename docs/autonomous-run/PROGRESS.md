@@ -244,3 +244,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 ### No demo data, local save, Popular right now (2026-11-29)
 
 - Demo fallback removed (70b8463); destination page shows the stored price a card was made from or "No stored price yet for this place. Search it to fetch one." (91d1e20); local mode saves fetched Kiwi offers and hotel results to `.local-data/fetched.json` (11c414e); compact-search default test updated to BUD,KSC. Not verified in a browser: the destination page with a stored price (unit tests only).
+
+### Round trips in words, stored or live (2026-11-29)
+
+- `describeRoute` (`src/core/route-words.ts`) gives "Košice (KSC) → Antalya (AYT) · back from Antalya (AYT)" plus "Stored: price from storage" (origin is a home airport) or "Live from the flight data server (MCP), not stored". Shown by `RouteWords` on Popular right now cards, Best options rows and the Explore trip card (real outbound and inbound airports from the offer segments).
+- Tests: `route-words.test.ts` (5), `route-words.test.tsx` (3). tsc 0, eslint 0, vitest src/core components discovery search: 170 files, 1797 passed. Not checked in a browser.

@@ -14,6 +14,7 @@ import {
 } from '@/core/best-options';
 import { checkedAgoLabel } from '@/core/freshness';
 import { format } from '@/core/money';
+import { RouteWords } from './route-words';
 
 /**
  * The best options for the places the visitor chose: one compact row per origin to destination pair,
@@ -342,6 +343,12 @@ function Row({
           )}
 
           {row.priced ? <Timeline row={row} /> : null}
+          <RouteWords
+            origin={row.origin}
+            destination={row.destination}
+            returnFrom={row.returnFrom}
+            names={place?.name ? { [row.destination]: place.name } : undefined}
+          />
 
           {row.priced && row.departureDate && row.returnDate ? (
             <span className="text-ink-muted text-sm">
