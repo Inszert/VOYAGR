@@ -1,12 +1,13 @@
 import { format, scale, type Money } from '@/core/money';
 import type { DataProvenance } from '@/core/trip/provenance';
 import { CHIP_TIER_LABEL, type ChipTier } from '@/discovery/chip-tier';
+import { DEMO_LABEL, isDemoProvenance } from '@/discovery/demo-fallback';
 import type { HomeCard } from './card-data';
 
 /**
  * "Popular right now", reduced to plain values.
  *
- * Only stored, real prices: a snapshot whose provenance is a fixture, a sandbox, or unknown yields
+ * Only stored, real prices (or, in local mode only, fixtures labelled "Demo data"): a snapshot whose provenance is a fixture, a sandbox, or unknown yields
  * no cards at all, and the section says prices are being fetched rather than showing demo figures as
  * if they were real. Cards are ordered by the group total, cheapest first, and capped. Nothing is
  * priced here: the totals arrive as `Money` from the snapshot, the per-person figure is one
@@ -34,6 +35,8 @@ export interface PopularNowCard {
   readonly excludedNote: string | null;
   readonly tier: ChipTier | null;
   readonly tierLabel: string | null;
+  /** "Demo data" when the figure is a fixture (local mode only); null for stored or live. */
+  readonly demoLabel: string | null;
 }
 
 export const POPULAR_NOW_LIMIT = 6;
@@ -48,8 +51,10 @@ export function toPopularNowCards(
   inputs: readonly PopularNowInput[],
   provenance: DataProvenance,
   passengers: number,
+  options: { readonly allowDemo?: boolean } = {},
 ): PopularNowCard[] {
-  if (!REAL.includes(provenance)) return [];
+  const demo = isDemoProvenance(provenance);
+  if (!REAL.includes(provenance) && !(demo && options.allowDemo === true)) return [];
   const travellers = Number.isInteger(passengers) && passengers > 0 ? passengers : 1;
 
   return inputs
@@ -67,5 +72,6 @@ export function toPopularNowCards(
           : null,
       tier: input.tier,
       tierLabel: input.tier ? CHIP_TIER_LABEL[input.tier] : null,
+      demoLabel: demo ? DEMO_LABEL : null,
     }));
 }

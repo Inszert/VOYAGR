@@ -59,3 +59,23 @@ describe('toPopularNowCards', () => {
     expect(stopsLabel(null)).toBe('Stops not stated');
   });
 });
+
+describe('demo data rule', () => {
+  const inputs = [input('AYT', 66100), input('MLA', 40000)];
+
+  it('shows nothing for fixture prices unless demo is allowed', () => {
+    expect(toPopularNowCards(inputs, 'mock', 1)).toEqual([]);
+    expect(toPopularNowCards(inputs, 'mock', 1, { allowDemo: false })).toEqual([]);
+  });
+
+  it('labels fixture prices "Demo data" where demo is allowed, and never labels real ones', () => {
+    const demo = toPopularNowCards(inputs, 'mock', 1, { allowDemo: true });
+    expect(demo.map((c) => c.demoLabel)).toEqual(['Demo data', 'Demo data']);
+    const stored = toPopularNowCards(inputs, 'cached', 1, { allowDemo: true });
+    expect(stored.map((c) => c.demoLabel)).toEqual([null, null]);
+  });
+
+  it('never lets an unknown source through, even where demo is allowed', () => {
+    expect(toPopularNowCards(inputs, 'unavailable', 1, { allowDemo: true })).toEqual([]);
+  });
+});

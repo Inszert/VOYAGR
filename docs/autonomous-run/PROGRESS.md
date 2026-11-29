@@ -230,3 +230,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - Hero search: Flights / Flights + hotels / Hotels radio group (`journey-choice.tsx`, `journey-href.ts`). Flights is the existing GET to /explore; the others go to /stays (Flights + hotels adds with=flights). Booking.com not added (needs an agreement and credentials), see DECISIONS.md.
 - Browser, dev server :3300: Search bottom edge 699 px at 390x844, 709 px at 1440x900; radios 44 px high; ArrowRight moves and checks (Radix needs the key held, as a person does); Flights + hotels submit lands on /stays?with=flights. Screenshots: front-choice-390.png, front-choice-1440.png.
+
+### Discover places restored (2026-11-29)
+
+- Before: 0 priced pins, 0 Popular now cards (empty store, kiwi-mcp, no snapshot). After (local mode): 20 destinations in the page payload, 6 Popular now cards, all labelled "Demo data". Production unchanged.
+- Tests: `demo-fallback.test.ts` (4), `popular-now-data.test.ts` (+3). tsc 0, eslint 0. 3 other failures in snapshot.test.ts and compact-search.test.tsx expect origin VIE and get BUD,KSC: the other agent's form-default change, not this one.

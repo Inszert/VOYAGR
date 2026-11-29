@@ -280,3 +280,8 @@ Reproduced against a production build of this head (NEXT_DIST_DIR=.next-e2e, the
 - Hotel data is unchanged and says what it is: results come from the stays provider the app has (LiteAPI sandbox or the stored snapshot). Where there are no stored hotel prices the stays page already says so. No provider was added.
 - **Booking.com is not added.** It needs an affiliate or partner API agreement and credentials we do not have; this task adds no provider.
 - Phone budget: at 390x844 the Search button's bottom edge is at 699 px. To pay for the 44 px row the phone hero was tightened (gaps, and the one-line promise at text-sm); desktop spacing is unchanged.
+
+## Discover showed no priced places (2026-11-29)
+
+- Cause: not the pin provenance change (`pinProvenance` only picks a word; it filters nothing). The dev server runs `kiwi-mcp` with the in-memory store, which starts empty. A page view of a non-mock source only reads the cache and never builds, so there was no snapshot: 0 globe chips, and "Popular right now" said "We are fetching today's prices". Job 5 also made Popular now refuse `mock` provenance, so even fixtures could not fill it.
+- Rule (`src/discovery/demo-fallback.ts`): when local memory mode has no stored snapshot and NODE_ENV is not production, the page reads the fixture snapshot and labels it. `StagePage.demo` is true; provenance is `mock`, so pins say "demo data" and Popular now cards say "Demo data, not a real price". Never in production, never when a stored snapshot exists, never as stored or live.
