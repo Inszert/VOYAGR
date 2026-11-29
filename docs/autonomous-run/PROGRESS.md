@@ -156,3 +156,10 @@ Real Kiwi check (3 of 6 calls used, spaced 3 s, 2 adults, EUR, 5/12/2026 to 18/0
 - Keyboard pass (Chrome, Tab): every stop had a visible ring except the search's own inputs; fixed. Contrast (sampled behind the text, median): h1 19:1, accent 11:1, promise 7:1, Search label 5.0:1 (min 4.96), presets 19:1, cookie text 19:1, legend words 19:1, field labels 4.9:1.
 - og:image added (public/og/landing.png via scripts/generate-og.mjs). Screenshots: landing-after2-{1440,390}.png.
 - tsc 0, eslint 0, vitest src/components src/app: 83 files, 717 passed.
+
+### Status at the end of this run (2026-11-29)
+- Done and committed on feat/real-prices-airports-explore: Job 1 B and C (shared window budget, 429 backoff, single-flight, stored value with age), Job 2 search side (full catalogue, accent-free search, nearby airports, city groups), Job 3 A (place chips, URL lists, limits, blank-To message), Job 3 B and C (best-options ranking, list, wiring, one call per origin with one_for_city, watch-link limit fix), Job 4 (tokens, globe colours, cards, filters, form, states), Job 5 (landing page, pin provenance, 44 px targets, fold and cookie fixes, og:image).
+- Verified: typecheck exit 0, lint exit 0, unit tests 296 files, 3352 passed, 3 skipped. Production build with FLIGHT_PROVIDER=kiwi-mcp exit 0.
+- Not verified: the full end-to-end suite on the final head. The run was stopped by the system for low memory (not by a test failure). Re-run with `npx playwright test --workers=4` once memory is free.
+- Not done: Lighthouse score (no runner installed; needs a production server and the lighthouse package); the reviewer pass (needs browser time); contact address for the footer (needs your address); cookie card still covers part of the presets below 1280 px on a first visit; Popular right now is empty locally because local mode stores no real prices; Railway steps (database, variables) are in HANDOFF.md from 5d02000 and still apply.
+- Real Kiwi evidence: VIE to AYT rendered prices (2.1 s); MLA with maxBudget rendered after the background search finished (1.5 s warm); best-options curl: 9 priced rows, 4.6 to 6.4 s cold.
