@@ -113,4 +113,30 @@ describe('WindowBudget', () => {
     const messages = warn.mock.calls.map((c) => String(c[1]));
     expect(messages.filter((m) => m.includes('budget store unavailable'))).toHaveLength(1);
   });
+
+  it('retries the expiry on the next call when expire threw after the first increment', async () => {
+    const { store, ttls } = fakeRedis();
+    let thrown = false;
+    const flaky: BudgetCounterStore = {
+      incr: store.incr,
+      async expire(key, seconds) {
+        if (!thrown) {
+          thrown = true;
+          throw new Error('connection reset');
+        }
+        return store.expire(key, seconds);
+      },
+    };
+    const budget = new WindowBudget({
+      name: 'mcp.web',
+      limit: 5,
+      windowMs: DAY,
+      store: flaky,
+      now: () => clock,
+    });
+    await budget.take();
+    expect(ttls.size).toBe(0);
+    await budget.take();
+    expect([...ttls.values()]).toEqual([3600 + 60]);
+  });
 });

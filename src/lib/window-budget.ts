@@ -52,6 +52,8 @@ export class WindowBudget {
   private localUsed = 0;
   private loggedWindow = -1;
   private storeFailureLoggedWindow = -1;
+  /** A key whose first increment was counted but whose expiry has not been set yet. */
+  private unexpired: string | null = null;
 
   constructor(private readonly options: WindowBudgetOptions) {}
 
@@ -81,7 +83,13 @@ export class WindowBudget {
       try {
         const key = budgetKey(name, windowMs, windowIndex);
         const count = await store.incr(key);
-        if (count === 1) await store.expire(key, resetInSeconds + 60);
+        // The expiry is set on the first increment and retried on later calls until it takes,
+        // so one failed expire cannot leave a counter that never resets.
+        if (count === 1) this.unexpired = key;
+        if (this.unexpired === key) {
+          await store.expire(key, resetInSeconds + 60);
+          this.unexpired = null;
+        }
         allowed = count <= limit;
         used = Math.min(count, limit);
       } catch (error) {
