@@ -159,4 +159,26 @@ describe('the place chips field', () => {
       screen.getByText('Choose where to go: an airport, a city, a country, or Anywhere.'),
     ).toBeInTheDocument();
   });
+
+  it('renders no alert node while there is nothing to say', () => {
+    render(<Form />);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps text that is not a place on Enter and says to pick from the list', async () => {
+    const { container } = render(<Form onSubmit={() => undefined} />);
+    const field = screen.getByRole('combobox', { name: /^From/ });
+    await userEvent.type(field, 'zzqx{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a place from the list.');
+    expect(field).toHaveValue('zzqx');
+    expect(sent(container, 'origins')).toBe('');
+  });
+
+  it('takes the highlighted suggestion on Enter for a partly typed name', async () => {
+    const { container } = render(<Form />);
+    const field = screen.getByRole('combobox', { name: /^From/ });
+    await userEvent.type(field, 'Vienn{Enter}');
+    expect(sent(container, 'origins')).toBe('VIE');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

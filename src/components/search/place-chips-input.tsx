@@ -270,6 +270,13 @@ export function PlaceChipsInput({
           },
         );
         event.preventDefault();
+      } else if (text.trim() && !code) {
+        // Text that is not a whole code is never dropped silently: take the highlighted
+        // suggestion if there is one, otherwise keep the text and say what is needed.
+        const option = options[active];
+        if (option && !atLimit) pick(option);
+        else setClientError('Pick a place from the list.');
+        event.preventDefault();
       }
       // Anything else falls through: the form submits if it is valid, and an empty
       // field is refused with its message beside it.
@@ -450,14 +457,11 @@ export function PlaceChipsInput({
         </p>
       ) : null}
 
-      <p
-        id={errorId}
-        role="alert"
-        aria-live="polite"
-        className="text-critical-ink text-sm empty:hidden"
-      >
-        {shownError}
-      </p>
+      {shownError ? (
+        <p id={errorId} role="alert" className="text-critical-ink text-sm">
+          {shownError}
+        </p>
+      ) : null}
 
       <p role="status" className="sr-only">
         {announce}
