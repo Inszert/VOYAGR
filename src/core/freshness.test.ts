@@ -3,6 +3,10 @@ import {
   ageOf,
   checkedAgoLabel,
   DEFAULT_FRESHNESS,
+  EXPLICIT_SEARCH_MAX_AGE_MS,
+  FLIGHT_MAX_AGE_MS,
+  liveCheckFailedLabel,
+  storedOfferChoice,
   freshnessOf,
   instantOf,
   weakestFreshness,
@@ -126,5 +130,22 @@ describe('the 12-hour flight policy', () => {
     expect(checkedAgoLabel(14 * 3_600_000 + 5 * 60_000)).toBe('checked 14 h ago');
     expect(checkedAgoLabel(20 * 60_000)).toBe('checked less than 1 h ago');
     expect(checkedAgoLabel(null)).toBe('check time unknown');
+  });
+});
+
+describe('storedOfferChoice', () => {
+  const HOUR = 3_600_000;
+  it('uses a stored offer inside the window and asks for a live lookup outside it', () => {
+    expect(storedOfferChoice(30 * 60_000, EXPLICIT_SEARCH_MAX_AGE_MS)).toBe('use_stored');
+    expect(storedOfferChoice(HOUR, EXPLICIT_SEARCH_MAX_AGE_MS)).toBe('use_stored');
+    expect(storedOfferChoice(2 * HOUR, EXPLICIT_SEARCH_MAX_AGE_MS)).toBe('live_lookup');
+    expect(storedOfferChoice(2 * HOUR, FLIGHT_MAX_AGE_MS)).toBe('use_stored');
+  });
+  it('does not believe an unknown or future age', () => {
+    expect(storedOfferChoice(null, FLIGHT_MAX_AGE_MS)).toBe('live_lookup');
+    expect(storedOfferChoice(-HOUR, FLIGHT_MAX_AGE_MS)).toBe('live_lookup');
+  });
+  it('words a fallback with the age', () => {
+    expect(liveCheckFailedLabel(6 * HOUR)).toBe('checked 6 h ago, live check did not finish');
   });
 });

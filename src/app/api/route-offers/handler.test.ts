@@ -46,6 +46,8 @@ describe('route offers handler', () => {
       label: 'checked less than 1 h ago',
       source: 'mcp',
       error: null,
+      liveCheckFailed: false,
+      fallbackLabel: 'checked less than 1 h ago, live check did not finish',
     }));
     const response = await createRouteOffersHandler(lookup)(new Request(url()));
     const body = (await response.json()) as {

@@ -236,6 +236,64 @@ describe('KiwiReadPath', () => {
     expect(result.error?.code).toBe('RATE_LIMITED');
   });
 
+  describe('explicit search window (one hour)', () => {
+    const EXPLICIT = { maxAgeMs: HOUR };
+
+    it('returns a 30-minute-old stored offer with no live call', async () => {
+      const { provider, searchFlights } = providerReturning([]);
+      const { path, cache } = setup(provider);
+      await cache.set(idOf(), stored('young', HOUR / 2), { ttlMs: 12 * HOUR });
+      const result = await path.lookup(LOOKUP, EXPLICIT);
+      expect(searchFlights).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ status: 'fresh', liveCheckFailed: false });
+      expect(result.offers).toEqual([offer('young')]);
+    });
+
+    it('makes exactly one live call for those dates when the stored offer is 2 hours old', async () => {
+      const { provider, searchFlights } = providerReturning([offer('live')]);
+      const { path, cache } = setup(provider);
+      await cache.set(idOf(), stored('old', 2 * HOUR), { ttlMs: 12 * HOUR });
+      const result = await path.lookup(LOOKUP, EXPLICIT);
+      expect(searchFlights).toHaveBeenCalledTimes(1);
+      expect(searchFlights).toHaveBeenCalledWith(
+        expect.objectContaining({
+          departureDate: LOOKUP.departureDate,
+          returnDate: LOOKUP.returnDate,
+        }),
+      );
+      expect(result).toMatchObject({ status: 'fresh', source: 'mcp' });
+    });
+
+    it('keeps the 12-hour default for a lookup that does not ask for the window', async () => {
+      const { provider, searchFlights } = providerReturning([]);
+      const { path, cache } = setup(provider);
+      await cache.set(idOf(), stored('two', 2 * HOUR), { ttlMs: 12 * HOUR });
+      await path.lookup(LOOKUP);
+      expect(searchFlights).not.toHaveBeenCalled();
+    });
+
+    it('returns the stored offer flagged as a fallback, with its age, when the live call fails', async () => {
+      const { provider, searchFlights } = failingProvider();
+      const { path, cache } = setup(provider);
+      await cache.set(idOf(), stored('old', 6 * HOUR), { ttlMs: 12 * HOUR });
+      const result = await path.lookup(LOOKUP, EXPLICIT);
+      expect(searchFlights).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ status: 'stale', liveCheckFailed: true });
+      if (result.status === 'no_data') throw new Error('expected stored offers');
+      expect(result.fallbackLabel).toBe('checked 6 h ago, live check did not finish');
+    });
+
+    it('never returns a stored offer for other dates', async () => {
+      const { provider, searchFlights } = providerReturning([offer('live')]);
+      const { path, cache } = setup(provider);
+      const otherId = cacheKey('kiwi-flights', { ...LOOKUP, returnDate: '2027-02-20' });
+      await cache.set(otherId, stored('other-dates', 10 * 60_000), { ttlMs: 12 * HOUR });
+      const result = await path.lookup(LOOKUP, EXPLICIT);
+      expect(searchFlights).toHaveBeenCalledTimes(1);
+      expect(result.offers).toEqual([offer('live')]);
+    });
+  });
+
   describe('home-airport storage rule', () => {
     it('stores a fresh answer for KRK to AYT and reads it back', async () => {
       const { provider } = providerReturning([offer('krk')]);

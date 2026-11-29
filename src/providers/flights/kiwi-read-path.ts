@@ -1,4 +1,10 @@
-import { ageOf, checkedAgoLabel, FLIGHT_MAX_AGE_MS } from '@/core/freshness';
+import {
+  ageOf,
+  checkedAgoLabel,
+  FLIGHT_MAX_AGE_MS,
+  liveCheckFailedLabel,
+  storedOfferChoice,
+} from '@/core/freshness';
 import type { FlightOffer, IsoDate, IsoDateTime } from '@/core/trip/types';
 import { cacheKey, type CacheStore } from '@/cache';
 import type { KiwiOffersKey, KiwiOffersRepository } from '@/db/repository';
@@ -54,6 +60,10 @@ export type KiwiLookupResult =
       readonly source: KiwiLookupSource;
       /** Why the refresh failed, when this is a stale answer to a failed call. */
       readonly error: AppError | null;
+      /** True when a live lookup was needed and did not finish: stored offers shown as a fallback. */
+      readonly liveCheckFailed: boolean;
+      /** "checked 6 h ago, live check did not finish". */
+      readonly fallbackLabel: string;
     }
   | {
       readonly status: 'no_data';
@@ -95,6 +105,12 @@ export function createRedisLookupLock(client: RedisLockClient): LookupLock {
       }
     },
   };
+}
+
+/** Per-lookup options. */
+export interface KiwiLookupOptions {
+  /** Longest stored age shown without a live lookup. Default: the 12-hour window. */
+  readonly maxAgeMs?: number;
 }
 
 /** What a real MCP answer produced. Fired only for a fresh call, never for a cache or row hit. */
@@ -164,38 +180,44 @@ export class KiwiReadPath {
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  lookup(lookup: KiwiLookup): Promise<KiwiLookupResult> {
+  lookup(lookup: KiwiLookup, options: KiwiLookupOptions = {}): Promise<KiwiLookupResult> {
     const key = normalised(lookup);
-    const id = cacheKey('kiwi-flights', key);
+    const cacheId = cacheKey('kiwi-flights', key);
+    const maxAge = options.maxAgeMs ?? this.freshMs;
+    // Lookups with different windows must not share an answer. The stored key is unchanged and
+    // always holds the exact dates.
+    const id = maxAge === this.freshMs ? cacheId : `${cacheId}|max${maxAge}`;
 
     const existing = this.inflight.get(id);
     if (existing) return existing;
 
-    const running = this.resolve(key, id).finally(() => this.inflight.delete(id));
+    const running = this.resolve(key, cacheId, maxAge).finally(() => this.inflight.delete(id));
     this.inflight.set(id, running);
     return running;
   }
 
-  private isFresh(stored: Stored): boolean {
-    const age = ageOf(stored.observedAt, this.now());
-    // An observation dated in the future is not believed, so it is not fresh.
-    return age !== null && age >= -60_000 && age <= this.freshMs;
+  private isFresh(stored: Stored, maxAge: number = this.freshMs): boolean {
+    return storedOfferChoice(ageOf(stored.observedAt, this.now()), maxAge) === 'use_stored';
   }
 
   private answer(
     stored: Stored,
     source: KiwiLookupSource,
     error: AppError | null,
+    maxAge: number = this.freshMs,
+    liveCheckFailed = false,
   ): KiwiLookupResult {
     const ageMs = Math.max(0, ageOf(stored.observedAt, this.now()) ?? 0);
     return {
-      status: this.isFresh(stored) ? 'fresh' : 'stale',
+      status: this.isFresh(stored, maxAge) ? 'fresh' : 'stale',
       offers: stored.offers,
       observedAt: stored.observedAt,
       ageMs,
       label: checkedAgoLabel(ageMs),
       source,
       error,
+      liveCheckFailed,
+      fallbackLabel: liveCheckFailedLabel(ageMs),
     };
   }
 
@@ -232,37 +254,37 @@ export class KiwiReadPath {
     }
   }
 
-  private async resolve(key: KiwiOffersKey, id: string): Promise<KiwiLookupResult> {
+  private async resolve(key: KiwiOffersKey, id: string, maxAge: number): Promise<KiwiLookupResult> {
     const cached = await this.readCache(id);
-    if (cached && this.isFresh(cached)) return this.answer(cached, 'cache', null);
+    if (cached && this.isFresh(cached, maxAge)) return this.answer(cached, 'cache', null, maxAge);
 
     const row = await this.readRow(key);
-    if (row && this.isFresh(row)) {
+    if (row && this.isFresh(row, maxAge)) {
       await this.writeCache(id, row);
-      return this.answer(row, 'postgres', null);
+      return this.answer(row, 'postgres', null, maxAge);
     }
 
     const lock = this.options.lock;
     if (lock && !(await lock.acquire(id, this.options.lockTtlMs ?? 30_000))) {
-      const winner = await this.waitForWinner(id);
-      if (winner) return this.answer(winner, 'cache', null);
-      return this.fallback(cached, row, null);
+      const winner = await this.waitForWinner(id, maxAge);
+      if (winner) return this.answer(winner, 'cache', null, maxAge);
+      return this.fallback(cached, row, null, maxAge);
     }
 
     try {
-      return await this.fetch(key, id, cached, row);
+      return await this.fetch(key, id, cached, row, maxAge);
     } finally {
       if (lock) await lock.release(id);
     }
   }
 
-  private async waitForWinner(id: string): Promise<Stored | null> {
+  private async waitForWinner(id: string, maxAge: number): Promise<Stored | null> {
     const deadline = this.now() + (this.options.lockWaitMs ?? 6_000);
     const poll = this.options.lockPollMs ?? 200;
     while (this.now() < deadline) {
       await this.sleep(poll);
       const found = await this.readCache(id);
-      if (found && this.isFresh(found)) return found;
+      if (found && this.isFresh(found, maxAge)) return found;
     }
     return null;
   }
@@ -272,6 +294,7 @@ export class KiwiReadPath {
     id: string,
     cached: Stored | null,
     row: Stored | null,
+    maxAge: number,
   ): Promise<KiwiLookupResult> {
     const called = await this.options.provider.searchFlights({
       origins: [key.origin],
@@ -283,7 +306,7 @@ export class KiwiReadPath {
     });
 
     if (!called.ok) {
-      const result = this.fallback(cached, row, called.error);
+      const result = this.fallback(cached, row, called.error, maxAge);
       const serving =
         result.status === 'no_data'
           ? 'nothing stored to serve'
@@ -329,13 +352,14 @@ export class KiwiReadPath {
         log.warn({ err: error }, 'price observation failed; the lookup is unaffected');
       }
     }
-    return this.answer(stored, 'mcp', null);
+    return this.answer(stored, 'mcp', null, maxAge);
   }
 
   private fallback(
     cached: Stored | null,
     row: Stored | null,
     error: AppError | null,
+    maxAge: number = this.freshMs,
   ): KiwiLookupResult {
     const candidates: { stored: Stored; source: KiwiLookupSource }[] = [];
     if (cached) candidates.push({ stored: cached, source: 'stale-cache' });
@@ -343,7 +367,7 @@ export class KiwiReadPath {
     candidates.sort((a, b) => Date.parse(b.stored.observedAt) - Date.parse(a.stored.observedAt));
 
     const newest = candidates[0];
-    if (newest) return this.answer(newest.stored, newest.source, error);
+    if (newest) return this.answer(newest.stored, newest.source, error, maxAge, true);
     return {
       status: 'no_data',
       offers: [],

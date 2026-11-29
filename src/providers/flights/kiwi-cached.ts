@@ -84,13 +84,16 @@ export class KiwiCachedFlightProvider implements FlightProvider {
     );
     const results: KiwiLookupResult[] = await Promise.all(
       pairs.map((pair) =>
-        path.lookup({
-          ...pair,
-          departureDate: query.departureDate,
-          returnDate: query.returnDate,
-          adults: query.passengers,
-          currency: query.currency,
-        }),
+        path.lookup(
+          {
+            ...pair,
+            departureDate: query.departureDate,
+            returnDate: query.returnDate,
+            adults: query.passengers,
+            currency: query.currency,
+          },
+          query.maxStoredAgeMs === undefined ? {} : { maxAgeMs: query.maxStoredAgeMs },
+        ),
       ),
     );
 
@@ -99,7 +102,12 @@ export class KiwiCachedFlightProvider implements FlightProvider {
     for (const result of results) {
       firstError ??= result.error;
       if (result.status === 'no_data') continue;
-      const label = result.status === 'stale' ? `, ${result.label}` : '';
+      // An explicit search whose live check did not finish says so; background work keeps the age only.
+      const words =
+        query.maxStoredAgeMs !== undefined && result.liveCheckFailed
+          ? result.fallbackLabel
+          : result.label;
+      const label = result.status === 'stale' ? `, ${words}` : '';
       for (const offer of result.offers) {
         offers.push(
           label

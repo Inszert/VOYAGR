@@ -254,3 +254,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - `src/core/profile-search.ts` (pure): `validateExample`, `expandExample`. Owner example (BUD, KSC, VIE, BTS to anywhere, 2026-05 to 2026-09, 5 +/- 3 and 10 +/- 3): 22 departure dates (153 days, step 7) x 4 origins x 12 distinct night counts (2..13) = 1056 searches; 200 kept, 856 reported as left out.
 - Tests: `profile-search.test.ts` (11). vitest src/core 33 files, 458 passed; eslint 0. tsc reports one error in `src/app/api/route-offers/handler.test.ts` (another agent's work in progress, not this module).
+
+### Prices for the time of the search (2026-11-29)
+
+- Explicit searches (page search, best options) read stored offers only up to 1 hour old, else one live lookup for those exact dates; on failure the stored offer is returned flagged with "checked N h ago, live check did not finish". Background and Popular right now keep 12 h. Pure choice `storedOfferChoice` in `src/core/freshness.ts`. See DECISIONS.md.
+- Tests: freshness (3), read path (5), best options loader (4). Not checked in a browser; the Explore page wording for `coverage.fallbackNote` is not wired (components off limits).

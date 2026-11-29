@@ -161,6 +161,11 @@ export interface FlightSearchQuery {
   readonly maxResults?: number;
   /** Continue from a previous page. Omit for the first. */
   readonly cursor?: PageCursor;
+  /**
+   * An explicit search sets this (one hour): a stored offer older than this triggers one live
+   * lookup for these exact dates. Omit for the 12-hour default used by background work.
+   */
+  readonly maxStoredAgeMs?: number;
 }
 
 export interface FlightProvider extends ProviderAdapter {

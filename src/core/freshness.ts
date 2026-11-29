@@ -115,6 +115,31 @@ export function weakestFreshness(values: readonly Freshness[]): Freshness {
 export const FLIGHT_MAX_AGE_MS = 12 * 60 * 60_000;
 
 /**
+ * An explicit search (the visitor pressed Search) trusts a stored flight price for one hour only.
+ * Background refresh and the Popular right now cards keep `FLIGHT_MAX_AGE_MS`.
+ */
+export const EXPLICIT_SEARCH_MAX_AGE_MS = 60 * 60_000;
+
+/**
+ * Whether a stored offer may be shown as is, or one live lookup must be made first. Pure: the
+ * caller passes the age (`ageOf`) and the window. An unknown age, or an observation dated in the
+ * future, is not believed, so it asks for a live lookup.
+ */
+export function storedOfferChoice(
+  ageMs: number | null,
+  maxAgeMs: number,
+): 'use_stored' | 'live_lookup' {
+  if (ageMs === null || !Number.isFinite(ageMs)) return 'live_lookup';
+  if (ageMs < -60_000) return 'live_lookup';
+  return ageMs <= maxAgeMs ? 'use_stored' : 'live_lookup';
+}
+
+/** The words for a stored offer shown because the live check did not finish. */
+export function liveCheckFailedLabel(ageMs: number | null): string {
+  return `${checkedAgoLabel(ageMs)}, live check did not finish`;
+}
+
+/**
  * The honest age label: "checked 14 h ago". Whole hours, rounded down; under
  * an hour it says so rather than claiming a minute count the data does not
  * deserve. A missing age is its own wording, never "just now".

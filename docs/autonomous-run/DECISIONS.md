@@ -308,3 +308,15 @@ The six home airports are KSC (Kosice), BUD (Budapest), BTS (Bratislava), VIE (V
 - Departures step 7 days by default (`DEFAULT_DEPARTURE_STEP_DAYS`), so a weekly sample of a five-month window is 22 dates, not 153. The owner can lower it, down to 1; a smaller step reaches the cap sooner.
 - Order, which decides what survives the cap: departure date, then origin, then nights. The first 200 are therefore the earliest departures for every origin and length. A fairer spread across the window is a later choice.
 - Overlapping trip lengths (5 +/- 3 and 10 +/- 3 share 7 and 8 nights) are merged, never searched twice. A tolerance of 0 is refused; a range never goes below 1 night.
+
+## Prices are for the time of the search (2026-11-29, owner decision)
+
+- An explicit search (a page search through `liveSearch`, and `loadBestOptions` for the visitor's own search) shows a stored flight offer only if it is at most 1 hour old (`EXPLICIT_SEARCH_MAX_AGE_MS`). An older one triggers one live lookup for those exact dates, inside the page budget and the 6-live-call cap per page view. Background refresh and the Popular right now cards keep the 12-hour window (`FLIGHT_MAX_AGE_MS`).
+- The choice is the pure `storedOfferChoice(ageMs, maxAgeMs)` in `src/core/freshness.ts` (the caller passes the age; no clock). `KiwiReadPath.lookup(lookup, { maxAgeMs })` takes the window per lookup; the default is unchanged. The page search sets `storedMaxAgeMs` on the dependencies, which the orchestrator passes on the flight query.
+- If the live lookup fails or is cut off by the budget, the stored offers are returned flagged `liveCheckFailed` with `fallbackLabel`, "checked 6 h ago, live check did not finish" (existing `checkedAgoLabel`). On a page search the offer's source reads "Kiwi.com, checked 6 h ago, live check did not finish"; best options carries `coverage.fallbackNote` and adds it to the summary. A stored price is never shown as current.
+- Dates are exact: the storage key holds the departure and return dates, so a stored price for other dates is never read.
+- Not done: the Explore page's own wording was not changed (components belong to another agent); it can read `coverage.fallbackNote`.
+
+## Next phase, not built: a saved search profile (2026-11-29, owner idea)
+
+The visitor saves example searches, for example from BUD, KSC, VIE, BTS to anywhere, May to September, trip length 5 days plus or minus 3, or 10 days plus or minus 3. The app runs them in the background (home-airport origins only, inside the daily refresh budget) and keeps the cheapest result per profile, shown with its age and the stored or live mark. Open questions for the build: the number of profiles per visitor, how often each runs, how a plus-or-minus range turns into exact date pairs (each lookup stays one exact pair), and which budget it spends.

@@ -1,5 +1,6 @@
 import { isKnownAirport } from './destination-names';
 import { addDays, daysBetween } from '@/core/dates';
+import { EXPLICIT_SEARCH_MAX_AGE_MS } from '@/core/freshness';
 import type { PairRef, PricedCandidate } from '@/core/best-options';
 import { connectionCount } from '@/core/trip/legs';
 import type { FlightOffer, IsoDate } from '@/core/trip/types';
@@ -76,6 +77,8 @@ export interface BestOptionsCoverage {
   readonly capped: boolean;
   /** Origins still being asked when the page went out; their answer lands in storage. */
   readonly stillRunning: number;
+  /** Words for the oldest stored answer shown because its live check did not finish, else null. */
+  readonly fallbackNote: string | null;
 }
 
 export interface BestOptionsLoad {
@@ -266,6 +269,7 @@ export function describeCoverage(c: BestOptionsCoverage): string {
       `${c.stillRunning} place${c.stillRunning === 1 ? ' is' : 's are'} still being checked; reload in a moment.`,
     );
   }
+  if (c.fallbackNote) parts.push(`Some prices: ${c.fallbackNote}.`);
   return parts.join(' ');
 }
 
@@ -304,7 +308,7 @@ export async function loadBestOptions(
 
   const answers = new Map<string, KiwiLookupResult>();
   const running = origins.map((origin) =>
-    live.lookup(lookupFor(origin)).then(
+    live.lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS }).then(
       (result) => void answers.set(origin, result),
       (error: unknown) => log.warn({ err: error }, 'best options lookup failed'),
     ),
@@ -329,16 +333,27 @@ export async function loadBestOptions(
     await Promise.all(
       unfinished.map(async (origin) => {
         // An older stored answer still shows, with its age; nothing stored stays "waiting".
-        const result = await stored.lookup(lookupFor(origin)).catch(() => null);
-        if (result && result.status !== 'no_data') answers.set(origin, result);
+        const result = await stored
+          .lookup(lookupFor(origin), { maxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS })
+          .catch(() => null);
+        // Stored offers, shown with their age and never as current: the live check did not finish.
+        if (result && result.status !== 'no_data') {
+          answers.set(origin, { ...result, liveCheckFailed: result.status === 'stale' });
+        }
       }),
     );
   }
 
   const candidates: PricedCandidate[] = [];
   let fromStorage = 0;
+  let fallbackNote: string | null = null;
+  let oldest = -1;
   for (const result of answers.values()) {
     if (result.status === 'no_data') continue;
+    if (result.liveCheckFailed && result.ageMs > oldest) {
+      oldest = result.ageMs;
+      fallbackNote = result.fallbackLabel;
+    }
     if (result.source !== 'mcp') fromStorage += 1;
     for (const offer of result.offers) {
       const candidate = candidateFromOffer(offer, request.passengers);
@@ -358,6 +373,7 @@ export async function loadBestOptions(
     fromStorage,
     capped: cap.refused > 0,
     stillRunning: unfinished.length,
+    fallbackNote,
   };
   return {
     candidates,

@@ -1,5 +1,6 @@
 import { cacheKey, getCacheStore, readThrough, type CacheStore } from '@/cache';
 import type { IsoDateTime } from '@/core/trip/types';
+import { EXPLICIT_SEARCH_MAX_AGE_MS } from '@/core/freshness';
 import { isAppError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import type { DataSource } from '@/providers/data-source';
@@ -126,7 +127,10 @@ export async function liveSearch(
   source: DataSource,
   deps: LiveSearchDeps = {},
 ): Promise<LiveSearchResult> {
-  const run = deps.run ?? ((req, src) => runSearch(req, dependenciesFor(src)));
+  const run =
+    deps.run ??
+    ((req, src) =>
+      runSearch(req, { ...dependenciesFor(src), storedMaxAgeMs: EXPLICIT_SEARCH_MAX_AGE_MS }));
 
   try {
     // Cached at the page, never inside `runSearch`: a Travel Watch refresh exists to find out

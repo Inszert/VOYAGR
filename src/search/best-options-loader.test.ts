@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryCacheStore } from '@/cache/memory';
 import { createMemoryRepositories } from '@/db/memory';
 import { createLimiter } from '@/lib/concurrency';
-import { ok } from '@/lib/result';
+import { AppError } from '@/lib/errors';
+import { err, ok } from '@/lib/result';
 import type { McpClient } from '@/providers/mcp/client';
 import {
   BEST_OPTIONS_MAX_LIVE_CALLS,
@@ -113,6 +114,69 @@ describe('loadBestOptions', () => {
     expect(result.coverage.stillRunning).toBe(3);
     expect(result.summary).toContain('0 of 9 combinations checked, 9 waiting');
     expect(result.summary).toContain('still being checked');
+  });
+
+  describe('explicit search freshness (one hour)', () => {
+    const HOUR = 3_600_000;
+    const T0 = Date.parse('2026-12-01T10:00:00.000Z');
+
+    it('reads a 30-minute-old stored answer with no live call, a 2-hour-old one with one per origin', async () => {
+      let clock = T0;
+      const { callTool, deps } = setup({ now: () => clock });
+      await loadBestOptions(REQUEST, deps);
+      callTool.mockClear();
+
+      clock = T0 + 30 * 60_000;
+      const young = await loadBestOptions(REQUEST, deps);
+      expect(callTool).not.toHaveBeenCalled();
+      expect(young.coverage.fallbackNote).toBeNull();
+
+      clock = T0 + 2 * HOUR;
+      const old = await loadBestOptions(REQUEST, deps);
+      expect(callTool).toHaveBeenCalledTimes(3);
+      expect(old.coverage.liveCalls).toBe(3);
+      expect(old.coverage.fallbackNote).toBeNull();
+    });
+
+    it('keeps the 6-call cap when stored answers are older than an hour', async () => {
+      let clock = T0;
+      const { callTool, deps } = setup({ now: () => clock, maxLiveCalls: 2 });
+      const five: BestOptionsRequest = { ...REQUEST, origins: ['KSC', 'BUD', 'VIE', 'BTS', 'TAT'] };
+      await loadBestOptions(five, { ...deps, maxLiveCalls: 5 });
+      callTool.mockClear();
+
+      clock = T0 + 2 * HOUR;
+      const result = await loadBestOptions(five, deps);
+      expect(callTool).toHaveBeenCalledTimes(2);
+      expect(result.coverage.capped).toBe(true);
+    });
+
+    it('returns the stored answer flagged as a fallback, with its age, when the live call fails', async () => {
+      let clock = T0;
+      const { callTool, deps } = setup({ now: () => clock });
+      await loadBestOptions(REQUEST, deps);
+      callTool.mockReset();
+      callTool.mockResolvedValue(err(new AppError('PROVIDER_TIMEOUT', 'timed out')) as never);
+
+      clock = T0 + 6 * HOUR + 60_000;
+      const result = await loadBestOptions(REQUEST, deps);
+
+      expect(callTool).toHaveBeenCalledTimes(3);
+      expect(result.candidates.length).toBeGreaterThan(0);
+      expect(result.coverage.fallbackNote).toBe('checked 6 h ago, live check did not finish');
+      expect(result.summary).toContain('live check did not finish');
+    });
+
+    it('never returns a stored answer for other dates', async () => {
+      const { callTool, deps } = setup();
+      await loadBestOptions(REQUEST, deps);
+      callTool.mockClear();
+
+      const other = await loadBestOptions({ ...REQUEST, latestReturn: '2027-03-01' }, deps);
+
+      expect(callTool).toHaveBeenCalledTimes(3);
+      expect(other.coverage.fromStorage).toBe(0);
+    });
   });
 
   it('reads a pair from the offer, never from the origin that was asked', async () => {
