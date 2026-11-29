@@ -4,6 +4,7 @@ import { cacheKey, type CacheStore } from '@/cache';
 import type { KiwiOffersKey, KiwiOffersRepository } from '@/db/repository';
 import type { AppError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
+import { isHomeRoute } from '@/core/home-airports';
 import type { FlightProvider } from '../types';
 
 /**
@@ -302,16 +303,20 @@ export class KiwiReadPath {
       observedAt: new Date(this.now()).toISOString(),
       v: KIWI_OFFERS_SCHEMA_VERSION,
     };
-    await this.writeCache(id, stored);
-    try {
-      await this.options.repository.put({
-        ...key,
-        schemaVersion: stored.v,
-        offers: stored.offers,
-        observedAt: stored.observedAt,
-      });
-    } catch (error) {
-      log.warn({ err: error }, 'offers write failed; the value is still returned');
+    // Only home-airport routes are persisted (cache and row); any other answer is returned for
+    // this visit only. Observers still hear of it: a watch does not store the offer.
+    if (isHomeRoute(key.origin, key.destination)) {
+      await this.writeCache(id, stored);
+      try {
+        await this.options.repository.put({
+          ...key,
+          schemaVersion: stored.v,
+          offers: stored.offers,
+          observedAt: stored.observedAt,
+        });
+      } catch (error) {
+        log.warn({ err: error }, 'offers write failed; the value is still returned');
+      }
     }
     if (this.options.onFreshObservation) {
       try {

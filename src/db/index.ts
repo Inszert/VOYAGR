@@ -1,6 +1,7 @@
 import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
 import { boundRepositories } from './bounded';
+import { guardHomeRoutes } from './home-route-guard';
 import { createMemoryRepositories } from './memory';
 import { createPostgresRepositories } from './postgres';
 import type { Repositories } from './repository';
@@ -92,12 +93,12 @@ export function getRepositories(): Repositories {
     let built: Repositories;
 
     if (env.DATABASE_URL) {
-      built = boundRepositories(createPostgresRepositories(), {
+      built = boundRepositories(guardHomeRoutes(createPostgresRepositories()), {
         timeoutMs: env.DB_QUERY_TIMEOUT_MS,
         ...(localFallbackAllowed()
           ? {
               fallback: () => {
-                const memory = createMemoryRepositories();
+                const memory = guardHomeRoutes(createMemoryRepositories());
                 globalThis.__voyagrRepositories = memory;
                 return memory;
               },
@@ -109,7 +110,7 @@ export function getRepositories(): Repositories {
           : {}),
       });
     } else {
-      built = createMemoryRepositories();
+      built = guardHomeRoutes(createMemoryRepositories());
       // Said plainly on every boot. Silently running on memory in something
       // that looks like production is how data disappears without anyone
       // noticing until it matters.

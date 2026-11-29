@@ -235,4 +235,26 @@ describe('KiwiReadPath', () => {
     expect(result.label).toMatch(/15 h/);
     expect(result.error?.code).toBe('RATE_LIMITED');
   });
+
+  describe('home-airport storage rule', () => {
+    it('stores a fresh answer for KRK to AYT and reads it back', async () => {
+      const { provider } = providerReturning([offer('krk')]);
+      const { path, repository } = setup(provider);
+      const lookup = { ...LOOKUP, origin: 'KRK', destination: 'AYT' };
+      const result = await path.lookup(lookup);
+      expect(result).toMatchObject({ status: 'fresh', source: 'mcp' });
+      expect(await repository.get(lookup)).not.toBeNull();
+    });
+
+    it('returns LIS to MLA for the visit and never stores it', async () => {
+      const { provider } = providerReturning([offer('lis')]);
+      const { path, repository, cache } = setup(provider);
+      const lookup = { ...LOOKUP, origin: 'LIS', destination: 'MLA' };
+      const result = await path.lookup(lookup);
+      expect(result).toMatchObject({ status: 'fresh', source: 'mcp' });
+      expect(result.offers).toHaveLength(1);
+      expect(await repository.get(lookup)).toBeNull();
+      expect(await cache.get(cacheKey('kiwi-flights', lookup))).toBeNull();
+    });
+  });
 });
