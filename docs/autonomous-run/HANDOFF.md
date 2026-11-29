@@ -125,3 +125,10 @@ Read this first. Branch `fix/prod-kiwi-prices` (from `510b0a7`, which is already
 - KIWI_MCP_DAILY_BUDGET=200 (web), KIWI_REFRESH_DAILY_BUDGET=60 (worker), DB_QUERY_TIMEOUT_MS=3000.
 - LOCAL_MODE must not be set in production.
 - Deploy to main only after your yes. Nothing from this branch has been pushed.
+
+## Blocked: Popular right now shows 2 cards on production (checked 2026-11-30)
+- Exact state: Explore and the Malta destination page show stored flights (verified on production). Popular right now shows only Malta and Antalya in a browser.
+- Cause so far: the home seed job (`flights.seed-home`) is scheduled at every worker start (log "home flight seed scheduled"), but no run has been logged since (no "budget" lines, no "home flight seed finished" line). The worker redeploys on every push, and each redeploy re-schedules the first run with a random delay of up to a tenth of the interval (36 minutes).
+- Added in b9be983: a log line "home flight seed finished" with calls, stored, skipped, failedBatches and stopped. It has not appeared yet after the deploy.
+- Not verified: whether the queue consumer on the worker processes the enqueued job at all (Redis or in-memory queue), and whether the one-transfer filter leaves any trips to store.
+- Steps for the owner: in Railway, service sunny-charm, open Deployments and the Logs for the latest deployment and search for "home flight seed". If no "finished" line appears within 40 minutes of the last deploy, the job is not consumed. The worker needs REDIS_URL to point at the Redis service, with the same value as the web service (names only).
