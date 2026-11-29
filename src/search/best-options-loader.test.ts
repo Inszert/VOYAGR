@@ -231,15 +231,17 @@ describe('loadBestOptions', () => {
   });
 });
 
+type Writable<T> = { -readonly [K in keyof T]: Writable<T[K]> };
+
 describe('storeRealPairs', () => {
-  function offerTo(destination: string): FlightOffer {
+  function offerTo(destination: string): Writable<FlightOffer> {
     const parsed = parseSearchFlight<FlightOffer>(
       FIXTURE,
       '2026-11-01T00:00:00.000Z',
       mapReturnItinerary,
     );
     if ('failed' in parsed) throw new Error('fixture unusable');
-    const offer = structuredClone(parsed.items[0]!);
+    const offer = structuredClone(parsed.items[0]!) as Writable<FlightOffer>;
     offer.outbound.segments[offer.outbound.segments.length - 1]!.destination = destination;
     offer.inbound.segments[0]!.origin = destination;
     return offer;
