@@ -206,3 +206,9 @@ None identified. Only `trips.spec.ts` "keeps a plan, splits what a group spent e
 - Choosing a row sets `fOrigin` and `fDest`. `fOrigin` is a new filter (same kind as `fDest`), cleared when From or To changes.
 - Watch-link regression: Job 3 A set `limitDestinations` for every stage page, so a saved watch with more than 10 destinations opened with the limit message. The limit now requires the form's `placeLimits=1` field; the chips field already caps at 10 in the browser. Test changed: `explore-search-form.test.tsx` "same parameters as Discover" now allows that one extra field, because only the explorer form sends it.
 - The block shows only for more than one pair; a single pair is the existing results.
+
+## Job 4: Explore redesign (2026-11-29)
+- Tests changed: none weakened. `best-options-list.test.tsx` kept all 6 assertions (the "what the price includes" block is a role=group of spans, not a list, so listitem counts stay true) and gained 2 (includes in words, one link per priced card). New `chip-tier.test.ts` (2). Suites: src/components, src/discovery, src/app/(stage): 96 files, 852 passed.
+- The globe's tier is computed in `src/discovery/chip-tier.ts` with the same integer rule as `tiersFor` in core (not exported, core not editable here). Tier labels use the same words.
+- Focus ring colour moved from brand-500 (4.16:1) to `--color-focus` (11.8:1), site-wide.
+- Co-author trailer on these commits is Claude Sonnet 5.5 (the session's attribution), not Haiku 5.5 as the brief asked.

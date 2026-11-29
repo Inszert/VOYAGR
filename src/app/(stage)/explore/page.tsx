@@ -473,7 +473,7 @@ export default async function ExplorePage({
                 </p>
                 <a
                   href={`/?${query}&edit=1`}
-                  className="text-tint-ink inline-flex w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                  className="text-tint-ink inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
                 >
                   Change search
                   <Icon name="arrow-right" size={0.9} />
@@ -496,7 +496,7 @@ export default async function ExplorePage({
                 />
                 <Link
                   href="/"
-                  className="text-tint-ink inline-flex w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                  className="text-tint-ink inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
                 >
                   Start a search on Discover
                   <Icon name="arrow-right" size={0.9} />
@@ -558,7 +558,7 @@ export default async function ExplorePage({
             {chosenInCountry && stage.country ? (
               <a
                 href={`/explore?${withQuery(values, { fDest: null })}`}
-                className="text-tint-ink inline-flex w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+                className="text-tint-ink inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
               >
                 Back to the airports in {stage.country.name}
               </a>

@@ -30,7 +30,7 @@ export function NearbyAirportsPanel({
           <li key={airport.code}>
             <a
               href={hrefFor(airport.code)}
-              className="border-border-strong text-ink hover:border-tint-ink hover:text-tint-ink ease-standard duration-quick inline-flex items-center gap-1.5 rounded-(--radius-pill) border px-3 py-1.5 text-sm transition-colors"
+              className="border-border-strong text-ink hover:border-tint-ink hover:text-tint-ink ease-standard duration-quick inline-flex min-h-11 items-center gap-1.5 rounded-(--radius-pill) border px-3 py-1.5 text-sm transition-colors"
             >
               <span className="font-semibold">{airport.code}</span>
               <span className="text-ink-muted">

@@ -65,7 +65,7 @@ chord), so it is not added.
 
 ## Type scale
 
-12 / 14 / 16 / 20 / 28 / 40 px (`--text-xs..--text-3xl`), Inter for interface, Playfair Display for
+12 / 14 / 16 / 20 px (Tailwind `text-xs..text-xl`), 28 / 40 px (`--text-display-sm`, `--text-display-md`), Inter for interface, Playfair Display for
 headings (unchanged display tokens). Prices use `tabular-nums`. Body line height 1.5, headings 1.1 to 1.15.
 
 ## Spacing, radii, shadows

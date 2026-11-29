@@ -185,7 +185,7 @@ export function SearchFieldGroup({
         >
           <AnywhereButton targetName="destinations" />
           <details className="group relative">
-            <summary className="border-hairline text-ink-muted hover:border-border-strong hover:text-ink focus-visible:outline-accent-to ease-standard duration-quick inline-flex cursor-pointer list-none items-center gap-1.5 rounded-(--radius-pill) border px-3 py-1.5 text-xs font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+            <summary className="border-hairline text-ink-muted hover:border-border-strong hover:text-ink focus-visible:outline-accent-to ease-standard duration-quick inline-flex cursor-pointer list-none items-center gap-1.5 rounded-(--radius-pill) border px-3 py-1.5 text-xs font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:min-h-11 [&::-webkit-details-marker]:hidden">
               Regions
               <Icon
                 name="chevron-down"

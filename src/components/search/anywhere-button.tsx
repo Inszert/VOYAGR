@@ -45,7 +45,7 @@ export function AnywhereButton({
         event.currentTarget.closest('details')?.removeAttribute('open');
       }}
       className={cn(
-        'border-hairline text-ink-muted rounded-(--radius-pill) border px-3 py-1.5 text-xs font-medium',
+        'border-hairline text-ink-muted rounded-(--radius-pill) border px-3 py-1.5 text-xs font-medium max-lg:min-h-11',
         'ease-standard duration-quick transition-colors',
         'hover:border-border-strong hover:text-ink',
         'focus-visible:outline-accent-to focus-visible:outline-2 focus-visible:outline-offset-2',
