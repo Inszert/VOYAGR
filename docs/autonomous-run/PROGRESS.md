@@ -235,3 +235,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - Before: 0 priced pins, 0 Popular now cards (empty store, kiwi-mcp, no snapshot). After (local mode): 20 destinations in the page payload, 6 Popular now cards, all labelled "Demo data". Production unchanged.
 - Tests: `demo-fallback.test.ts` (4), `popular-now-data.test.ts` (+3). tsc 0, eslint 0. 3 other failures in snapshot.test.ts and compact-search.test.tsx expect origin VIE and get BUD,KSC: the other agent's form-default change, not this one.
+
+### Home airports storage rule (2026-11-29)
+
+- `src/core/home-airports.ts` (six codes, `isHomeRoute`); guard in `KiwiReadPath` and `src/db/home-route-guard.ts` (wired in `src/db/index.ts`); `searchFormDefaults().origins` is `BUD,KSC`. No rows deleted, no migration. See DECISIONS.md.
+- Checks: tsc 0, eslint 0, vitest src/search providers db core cache discovery: 152 files, 1902 passed.

@@ -88,7 +88,7 @@ describe('buildDiscoveryRequest', () => {
     const assumptions = describeAssumptions(request);
 
     expect(assumptions).toEqual({
-      origins: ['VIE'],
+      origins: ['BUD', 'KSC'],
       passengers: 3,
       currency: 'EUR',
       earliestDeparture: '2026-09-27',
@@ -218,7 +218,7 @@ describe('SearchDiscoverySource', () => {
 
       const read = await source.read({ today: DAY, defaults: { origins: 'BTS', passengers: '4' } });
 
-      expect(read.snapshot?.assumptions.origins).toEqual(['VIE']);
+      expect(read.snapshot?.assumptions.origins).toEqual(['BUD', 'KSC']);
       expect(read.snapshot?.assumptions.passengers).toBe(2);
       expect(read.refreshWanted).toBe(false);
     });

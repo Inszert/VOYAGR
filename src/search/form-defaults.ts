@@ -27,7 +27,7 @@ export function searchFormDefaults(today: IsoDate): Readonly<Record<string, stri
   const departure = addDays(today, DEFAULT_DEPARTURE_OFFSET_DAYS);
 
   return {
-    origins: 'VIE',
+    origins: 'BUD,KSC',
     destinations: 'AYT, CHQ, SPU',
     flexibility: 'custom',
     departureDate: departure,
