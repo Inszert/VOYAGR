@@ -3652,6 +3652,7 @@ export function GlobeStage({
             data-lnglat={`${chip.position[0]},${chip.position[1]}`}
             data-highlighted={chip.highlighted ? 'true' : undefined}
             data-tier={chip.label && chip.tier ? chip.tier : undefined}
+            data-priced={chip.label ? 'true' : undefined}
             className={cn(
               // `stage-scope` so the provenance badge inside picks up the
               // glass palette; a badge drawn for a page is unreadable here.
@@ -3672,7 +3673,7 @@ export function GlobeStage({
 
             <span className="flex flex-col gap-0.5">
               <span className="sr-only">{chip.actionLabel} </span>
-              <span className="text-[14px] leading-tight font-semibold text-white">
+              <span className="voyagr-chip-extra text-[14px] leading-tight font-semibold text-white">
                 {chip.name}
               </span>
               {/*
@@ -3685,7 +3686,9 @@ export function GlobeStage({
                   <span className="tabular-nums">{chip.label}</span>
                   {/* The tier in words, so the colour is never the only signal. */}
                   {chip.tier ? (
-                    <span className="voyagr-chip-tier">{CHIP_TIER_LABEL[chip.tier]}</span>
+                    <span className="voyagr-chip-tier voyagr-chip-extra">
+                      {CHIP_TIER_LABEL[chip.tier]}
+                    </span>
                   ) : null}
                   {/*
                     No badge on a pin. Honesty is in the words around the
@@ -3695,7 +3698,7 @@ export function GlobeStage({
                     where a fixture answered, never inherited from the page.
                   */}
                   {pinNote.showVisibly ? (
-                    <span className="voyagr-chip-tier">{pinNote.word}</span>
+                    <span className="voyagr-chip-tier voyagr-chip-extra">{pinNote.word}</span>
                   ) : (
                     <span className="sr-only">, {pinNote.word}</span>
                   )}

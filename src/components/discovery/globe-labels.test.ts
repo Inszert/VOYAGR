@@ -65,6 +65,22 @@ describe('chooseLabels', () => {
     expect([...shown.keys()]).toEqual(['price']);
   });
 
+  it('keeps a priced chip over a name that was already on screen and overlaps it, at any width', () => {
+    for (const right of [412, 1000]) {
+      const shown = chooseLabels(
+        input(
+          [
+            candidate('name', 100, 100, { order: -9_000_000 }),
+            candidate('price', 110, 100, { priced: true, order: 7, width: 70 }),
+          ],
+          { previous: new Set(['name']), region: { left: 0, top: 0, right, bottom: 800 } },
+        ),
+      );
+
+      expect([...shown.keys()]).toEqual(['price']);
+    }
+  });
+
   it('never lets two labels overlap', () => {
     const shown = chooseLabels(
       input([candidate('a', 100, 100), candidate('b', 120, 105), candidate('c', 400, 100)]),

@@ -196,3 +196,7 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 - Window budget: the expiry is set on the first increment and retried on later calls until it takes (5cf363c).
 - Globe chips at 412 px: NOT fixed (see DECISIONS.md).
 - Checks: tsc 0, eslint 0, vitest (components, search, lib, discovery, auth) 1563 passed.
+
+### Phone globe chip (review item 6, 2026-11-29)
+- Below 640 px a priced chip shows its price only; name, tier and source words appear on focus/tap (CSS, `.voyagr-chip-extra`). Decision in DECISIONS.md. Added a unit test that a priced chip beats an on-screen name at 412 and 1000 px.
+- Targeted run, mobile-chrome, "narrows to a destination", --repeat-each=3 --workers=1: 3 passed, 0 failed. tsc 0, eslint 0, vitest src/components src/discovery: 102 files, 884 passed.
