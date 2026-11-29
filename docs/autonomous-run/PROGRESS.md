@@ -299,7 +299,8 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 - [ ] Loading animation while flights are looked up, respects reduced motion (agent running)
 - [ ] What to do for a city or region; exclude or hide destinations by region (agent running)
 - [ ] Best options rows: clear single-colour icons, more info (not started)
-- [ ] Return airport defaults to the departure airport; option to return elsewhere; custom multi-leg trip (not started)
+- [ ] Return airport defaults to the departure airport; option to return elsewhere (not started)
+- [x] Custom multi-leg trip: core validation, per-leg pricing, builder component (a969a01; builder not yet wired into the page)
 - [ ] Popular right now shows more than two cards after the seed run (waiting on the seed run and the worker variables)
 - [ ] Production check: Explore, Popular right now, Anywhere, destination page on www.voyagrfind.com
 - [ ] Final: typecheck, lint, all unit tests green; blocked items written in HANDOFF.md
