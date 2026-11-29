@@ -57,7 +57,7 @@ const log = getLogger('providers.kiwi-mcp');
 
 export const KIWI_MCP_PROVIDER_ID = 'kiwi-mcp';
 
-/** One ask, and one more when Kiwi answers "something went wrong" with nothing in it. */
+/** Asks made when Kiwi answers "something went wrong" with nothing in it. Kiwi succeeds on about one ask in two, so four. */
 export const KIWI_ANSWER_ATTEMPTS = 4;
 
 const LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/;
