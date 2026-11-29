@@ -29,11 +29,20 @@ export default function ExploreLoading() {
 
         <Container
           size="wide"
-          className="pointer-events-none grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-6 pb-8 lg:grid-cols-[minmax(0,31rem)_minmax(0,1fr)]"
+          className="pointer-events-none grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-6 pb-8 lg:grid-cols-[minmax(0,31rem)_minmax(0,1fr)] lg:items-start"
         >
           <div className="flex min-w-0 flex-col gap-3">
             <Skeleton aria-hidden="true" className="h-10 w-72 max-w-full" />
             <Skeleton aria-hidden="true" className="h-4 w-80 max-w-full" />
+            {/* The best-options cards and the search bar, at the size they will be. */}
+            <div aria-hidden="true" className="mt-3 flex flex-col gap-2">
+              <Skeleton className="h-6 w-40" />
+              {[0, 1, 2].map((key) => (
+                <Skeleton key={key} className="h-44 rounded-(--radius-card)" />
+              ))}
+              <Skeleton className="mt-3 h-12 rounded-(--radius-control)" />
+              <Skeleton className="h-12 w-40 rounded-(--radius-control)" />
+            </div>
           </div>
 
           <StageSlot variant="explorer" className={EXPLORE_SLOT_CLASS} />

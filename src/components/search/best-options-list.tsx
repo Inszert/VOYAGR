@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Badge, Button, Select, type BadgeTone } from '@/components/ui';
+import { Button, Select } from '@/components/ui';
 import {
   BEST_OPTIONS_SORTS,
   NO_PRICE_YET,
@@ -22,12 +22,6 @@ import { format } from '@/core/money';
  * It ranks nothing itself: `rankBestOptions` owns every number and every ordering. Choosing a row
  * calls `onSelect` and does nothing else - no navigation, no search. "Compare dates" is a plain link.
  */
-
-const TIER_TONE: Record<PriceTier, BadgeTone> = {
-  cheapest: 'positive',
-  good_value: 'brand',
-  expensive: 'caution',
-};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -128,6 +122,79 @@ export function BestOptionsList({
   );
 }
 
+/** A tier is a shape and a word; the colour is the third signal, never the only one. */
+function TierTag({ tier, label }: { tier: PriceTier; label: string }) {
+  return (
+    <span
+      data-tier={tier}
+      className="bg-surface-sunken inline-flex items-center gap-1.5 rounded-(--radius-pill) px-2.5 py-1 text-xs font-semibold"
+    >
+      <span
+        aria-hidden="true"
+        className="voyagr-legend-shape"
+        style={{ background: 'var(--chip-tier)' }}
+      />
+      <span style={{ color: 'var(--chip-tier)' }}>{label}</span>
+    </span>
+  );
+}
+
+/** What the price covers, each part tagged: quoted by the airline feed, or not included. */
+function Includes({ transferIncluded }: { transferIncluded: boolean }) {
+  const parts: { name: string; tag: string; ok: boolean }[] = [
+    { name: 'Flights', tag: 'quoted', ok: true },
+    { name: 'Hotel', tag: 'excluded', ok: false },
+    { name: 'Transfer', tag: transferIncluded ? 'quoted' : 'excluded', ok: transferIncluded },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="What the price includes"
+      className="flex flex-wrap gap-x-4 gap-y-1"
+    >
+      {parts.map((part) => (
+        <span key={part.name} className="text-ink-muted flex items-center gap-1.5 text-xs">
+          <span
+            aria-hidden="true"
+            className={
+              'size-1.5 rounded-full ' + (part.ok ? 'bg-positive-ink' : 'border-ink-muted border')
+            }
+          />
+          {part.name}{' '}
+          <span
+            className={part.ok ? 'text-positive-ink font-medium' : 'text-caution-ink font-medium'}
+          >
+            {part.tag}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The route as a line: where from, one dot per stop, where to. Drawn for the eye; the same facts are
+ * in the words beside it, so it is hidden from assistive technology rather than read twice.
+ */
+function Timeline({ row }: { row: BestOptionRow }) {
+  const stops = row.stops ?? 0;
+  return (
+    <div aria-hidden="true" className="flex items-center gap-2">
+      <span className="text-ink text-sm font-semibold tabular-nums">{row.origin}</span>
+      <span className="flex min-w-8 flex-1 items-center">
+        <span className="bg-border-strong h-px flex-1" />
+        {Array.from({ length: Math.min(stops, 3) }, (_, index) => (
+          <span key={index} className="flex flex-1 items-center">
+            <span className="border-ink-muted bg-surface-raised size-2 rounded-full border" />
+            <span className="bg-border-strong h-px flex-1" />
+          </span>
+        ))}
+      </span>
+      <span className="text-ink text-sm font-semibold tabular-nums">{row.destination}</span>
+    </div>
+  );
+}
+
 function Row({
   row,
   selected,
@@ -145,33 +212,43 @@ function Row({
   return (
     <li
       className={
-        'border-border bg-surface-raised flex flex-wrap items-stretch gap-2 rounded-(--radius-card) border p-1 ' +
-        (row.priced ? '' : 'opacity-70 ') +
-        (selected ? 'border-tint-ink' : '')
+        'bg-surface-raised ease-standard duration-quick flex flex-col gap-1 rounded-(--radius-card) border p-2 shadow-(--shadow-raised) transition-[box-shadow,border-color] hover:shadow-(--shadow-card-hover) ' +
+        (selected ? 'border-tint-ink' : 'border-border hover:border-border-strong') +
+        (row.priced ? '' : ' opacity-80')
       }
     >
       <button
         type="button"
         aria-pressed={selected}
         onClick={() => onSelect(pair)}
-        className="hover:bg-surface-sunken flex min-h-11 min-w-0 flex-1 flex-col gap-1 rounded-(--radius-control) p-2 text-left"
+        className="hover:bg-surface-sunken flex min-h-11 min-w-0 flex-1 flex-col gap-2 rounded-(--radius-control) p-3 text-left focus-visible:rounded-(--radius-control)"
       >
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-ink font-semibold">{route}</span>
-          {row.priced && row.total && row.perPerson ? (
-            <span className="text-ink">
-              <span className="font-semibold">{format(row.total)}</span>{' '}
-              <span className="text-ink-muted text-sm">
-                total, {format(row.perPerson)} per person
-              </span>
-            </span>
-          ) : (
-            <span className="text-ink-muted text-sm">{NO_PRICE_YET}</span>
-          )}
-          {row.tier && row.tierLabel ? (
-            <Badge tone={TIER_TONE[row.tier]}>{row.tierLabel}</Badge>
-          ) : null}
+          <span className="text-ink text-base font-semibold">{route}</span>
+          <span className="text-kind-flights inline-flex items-center gap-1.5 text-xs font-medium">
+            <span
+              aria-hidden="true"
+              className="size-2.5 bg-current"
+              style={{ clipPath: 'inset(0 round 2px)' }}
+            />
+            Flights
+          </span>
+          {row.tier && row.tierLabel ? <TierTag tier={row.tier} label={row.tierLabel} /> : null}
         </span>
+
+        {row.priced && row.total && row.perPerson ? (
+          <span className="text-ink">
+            <span className="text-xl font-semibold tabular-nums">{format(row.total)}</span>{' '}
+            <span className="text-ink-muted text-sm tabular-nums">
+              total, {format(row.perPerson)} per person
+            </span>
+          </span>
+        ) : (
+          <span className="text-ink-muted text-sm">{NO_PRICE_YET}</span>
+        )}
+
+        {row.priced ? <Timeline row={row} /> : null}
+
         {row.priced && row.departureDate && row.returnDate ? (
           <span className="text-ink-muted text-sm">
             {dayLabel(row.departureDate)} to {dayLabel(row.returnDate)}
@@ -183,13 +260,24 @@ function Row({
             {checkedAgoLabel(row.ageMs)}
           </span>
         ) : null}
-        <span className="text-ink-muted text-xs">{row.reason}</span>
+        {row.reason.toLowerCase() === NO_PRICE_YET.toLowerCase() ? null : (
+          <span className="text-ink-muted text-xs">{row.reason}</span>
+        )}
       </button>
-      <Button asChild variant="ghost" className="min-h-11 self-center">
-        <a href={compareHref(pair)} aria-label={`Compare dates for ${route}`}>
-          {row.priced ? 'Compare dates' : 'Check once'}
-        </a>
-      </Button>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-3 pt-1 pb-2">
+        {row.priced ? <Includes transferIncluded={false} /> : <span />}
+        {/* The one primary action on the card. Choosing the row is the card itself. */}
+        <Button
+          asChild
+          variant={row.priced ? 'primary' : 'secondary'}
+          className="min-h-11 w-full sm:w-auto"
+        >
+          <a href={compareHref(pair)} aria-label={`Compare dates for ${route}`}>
+            {row.priced ? 'Compare dates' : 'Check once'}
+          </a>
+        </Button>
+      </div>
     </li>
   );
 }

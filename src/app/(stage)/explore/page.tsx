@@ -18,6 +18,7 @@ import { DestinationRail } from '@/components/discovery/destination-rail';
 import { DestinationCard } from '@/components/home/destination-card';
 import { toHomeCard } from '@/components/home/card-data';
 import destinationImages from '../../../../public/img/destinations/manifest.json';
+import { PriceLegend } from '@/components/discovery/price-legend';
 import { EXPLORE_SLOT_CLASS, StageSlot } from '@/components/discovery/stage-slot';
 import { StageSync } from '@/components/discovery/stage-sync';
 import { StageControls } from '@/components/discovery/stage-controls';
@@ -374,7 +375,7 @@ export default async function ExplorePage({
         */}
         <Container
           size="wide"
-          className="pointer-events-none grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-6 pb-8 lg:grid-cols-[minmax(0,31rem)_minmax(0,1fr)]"
+          className="pointer-events-none grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-6 pb-8 lg:grid-cols-[minmax(0,31rem)_minmax(0,1fr)] lg:items-start"
         >
           <div className="pointer-events-auto flex min-w-0 flex-col gap-5">
             <div>
@@ -510,6 +511,7 @@ export default async function ExplorePage({
             should sit, and what it should show.
           */}
           <StageSlot variant="explorer" className={EXPLORE_SLOT_CLASS}>
+            {stage.chips.some((chip) => chip.label && chip.tier) ? <PriceLegend /> : null}
             <StageSync
               data={{
                 chips: stage.chips,

@@ -111,4 +111,21 @@ describe('BestOptionsList', () => {
     );
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it('says what the price covers: flights quoted, hotel and transfer excluded, in words', () => {
+    setup();
+    const group = within(screen.getAllByRole('listitem')[0]!).getByRole('group', {
+      name: 'What the price includes',
+    });
+    expect(group).toHaveTextContent('Flights quoted');
+    expect(group).toHaveTextContent('Hotel excluded');
+    expect(group).toHaveTextContent('Transfer excluded');
+  });
+
+  it('has one primary action per priced card, and says no price once on an unpriced one', () => {
+    setup();
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]!).getAllByRole('link')).toHaveLength(1);
+    expect(rows[3]!.textContent?.match(/no price yet, check once/gi)).toHaveLength(1);
+  });
 });

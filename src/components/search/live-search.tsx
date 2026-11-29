@@ -373,7 +373,13 @@ export function LiveSearchForm({
         then the reason is on the page in words, not only in the colour.
       */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
-        <Button type="submit" disabled={missing !== null} aria-describedby={missingId}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full sm:w-auto sm:min-w-40"
+          disabled={missing !== null}
+          aria-describedby={missingId}
+        >
           Search
         </Button>
         <p id={missingId} aria-live="polite" className="text-ink-muted text-sm">

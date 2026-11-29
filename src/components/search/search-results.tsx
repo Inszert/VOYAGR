@@ -112,6 +112,23 @@ function minutesAgo(ageMs: number): number {
   return Math.floor(ageMs / 60_000);
 }
 
+/**
+ * The same failure repeated for every route is one line and a count, not a wall of text.
+ * Grouped by what it says, in the order first seen.
+ */
+function groupIssues(
+  issues: readonly { scope: string; code: string; kind: string; message: string }[],
+): { key: string; kind: string; message: string; count: number }[] {
+  const groups = new Map<string, { key: string; kind: string; message: string; count: number }>();
+  for (const issue of issues) {
+    const key = `${issue.kind}|${issue.message}`;
+    const known = groups.get(key);
+    if (known) known.count += 1;
+    else groups.set(key, { key, kind: issue.kind, message: issue.message, count: 1 });
+  }
+  return [...groups.values()];
+}
+
 export function SearchResults({
   outcome,
   profile,
@@ -384,15 +401,18 @@ export function SearchResults({
                     see.
                   </p>
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {diagnostics.issues.map((issue) => (
-                    <li key={`${issue.scope}-${issue.code}`} className="text-ink text-sm">
+                <ul aria-label="What did not answer" className="flex flex-col gap-1">
+                  {groupIssues(diagnostics.issues).map((group) => (
+                    <li key={group.key} className="text-ink text-sm">
                       <span className="text-caution-ink font-medium capitalize">
                         <span className="sr-only">Unavailable: </span>
-                        {issue.kind}
+                        {group.kind}
                       </span>
                       {' — '}
-                      {issue.message}
+                      {group.message}
+                      {group.count > 1 ? (
+                        <span className="text-ink-muted"> ({group.count} times)</span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
