@@ -120,7 +120,7 @@ export function routeCountText(result: RoutePairs): string {
 }
 
 /** Where the default lines start when nobody has typed an origin. */
-export const DEFAULT_ROUTE_ORIGIN = 'VIE';
+export const DEFAULT_ROUTE_ORIGIN = 'BUD';
 /** How many default lines are drawn from it. */
 export const DEFAULT_ROUTE_COUNT = 8;
 
