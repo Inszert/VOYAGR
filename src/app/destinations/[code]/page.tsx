@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import type * as React from 'react';
-import { Button, Container, Icon, UpdatedAgo } from '@/components/ui';
+import { Button, Container, Icon } from '@/components/ui';
 import { costCoverage, describeExclusions } from '@/core/trip/coverage';
 import { DestinationHero } from '@/components/destination/destination-hero';
 import { WeatherSection } from '@/components/destination/weather-section';
