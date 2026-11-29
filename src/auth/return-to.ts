@@ -17,7 +17,6 @@ export function safeNextPath(value: unknown): string | null {
   if (value.length === 0 || value.length > MAX_LENGTH) return null;
   if (value[0] !== '/' || value[1] === '/') return null;
   if (value.includes('\\')) return null;
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(value)) return null;
   // A scheme can only hide in the first segment; reject `:` there.
   const firstSegment = value.slice(1).split(/[/?#]/, 1)[0] ?? '';
