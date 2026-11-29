@@ -1,4 +1,9 @@
 import { isKnownAirport } from './destination-names';
+import {
+  KIWI_ANSWER_ATTEMPTS,
+  type ParsedSearch,
+  type UnusableAnswer,
+} from '@/providers/flights/kiwi-mcp';
 import { addDays, daysBetween } from '@/core/dates';
 import { EXPLICIT_SEARCH_MAX_AGE_MS } from '@/core/freshness';
 import { MAX_CONNECTIONS, withinStops } from '@/core/best-options';
@@ -178,29 +183,33 @@ class OneForCityProvider implements FlightProvider {
     const lastDeparture = addDays(query.returnDate, -min);
     const departureTo = lastDeparture < query.departureDate ? query.departureDate : lastDeparture;
 
-    const called = await this.limiter.run(() =>
-      this.client.callTool('search-flight', {
-        flyFrom: origin,
-        flyTo: codes.join(','),
-        departureDate: toKiwiDate(query.departureDate),
-        departureDateTo: toKiwiDate(departureTo),
-        nights_in_dst_from: min,
-        nights_in_dst_to: max,
-        one_for_city: true,
-        max_sector_stopovers: MAX_CONNECTIONS,
-        adults: query.passengers,
-        currency: query.currency.toUpperCase(),
-        sort: 'price',
-      }),
-    );
-    if (!called.ok) return err(called.error);
-
-    const parsed = parseSearchFlight(
-      called.value.text,
-      new Date().toISOString(),
-      mapReturnItinerary,
-    );
-    if ('failed' in parsed) {
+    const args = {
+      flyFrom: origin,
+      flyTo: codes.join(','),
+      departureDate: toKiwiDate(query.departureDate),
+      departureDateTo: toKiwiDate(departureTo),
+      nights_in_dst_from: min,
+      nights_in_dst_to: max,
+      one_for_city: true,
+      max_sector_stopovers: MAX_CONNECTIONS,
+      adults: query.passengers,
+      currency: query.currency.toUpperCase(),
+      sort: 'price',
+    };
+    // Kiwi answers "something went wrong" with nothing in it on about half its asks: ask again,
+    // as the adapter does, up to KIWI_ANSWER_ATTEMPTS.
+    let parsed: ParsedSearch<FlightOffer> | UnusableAnswer | null = null;
+    for (let attempt = 1; attempt <= KIWI_ANSWER_ATTEMPTS; attempt += 1) {
+      const called = await this.limiter.run(() => this.client.callTool('search-flight', args));
+      if (!called.ok) return err(called.error);
+      parsed = parseSearchFlight<FlightOffer>(
+        called.value.text,
+        new Date().toISOString(),
+        mapReturnItinerary,
+      );
+      if (!('failed' in parsed) || parsed.failed !== 'server_error') break;
+    }
+    if (!parsed || 'failed' in parsed) {
       return err(new AppError('PROVIDER_ERROR', 'Kiwi returned an unrecognised response.'));
     }
     return ok({ items: parsed.items, nextCursor: null });

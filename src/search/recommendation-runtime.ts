@@ -1,7 +1,7 @@
 import { addDays } from '@/core/dates';
 import type { IsoDate } from '@/core/trip/types';
 import { getRepositories } from '@/db';
-import { MCP_DEFAULT_DAILY_BUDGET } from '@/providers/mcp/constants';
+import { getEnv } from '@/lib/env';
 import { createMcpClient, type McpClient } from '@/providers/mcp/client';
 import {
   createDailyCallBudget,
@@ -28,7 +28,7 @@ declare global {
 
 /** A client that connects, and is even constructed, only when a tool is actually called. */
 export function lazyMcpClient(
-  make: () => McpClient = () => createMcpClient({ dailyBudget: MCP_DEFAULT_DAILY_BUDGET }),
+  make: () => McpClient = () => createMcpClient({ dailyBudget: getEnv().KIWI_MCP_DAILY_BUDGET }),
 ): McpClient {
   let real: McpClient | null = null;
   return {
