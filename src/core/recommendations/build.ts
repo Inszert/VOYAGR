@@ -42,6 +42,7 @@ export function buildRecommendationItems(
       returnDate: dayOf(offer.inbound.segments[0]!.departsAt),
       carrier: offer.outbound.segments[0]!.carrier || null,
       deepLink: offer.deepLink ?? null,
+      returnFrom: offer.inbound.segments[0]!.origin || null,
     }))
     .sort((a, b) => a.priceMinor - b.priceMinor || a.destination.localeCompare(b.destination))
     .slice(0, limit);

@@ -371,8 +371,16 @@ export default async function DiscoverPage({
         <Container size="wide" className="py-6">
           <RecommendationsList
             initial={recoView}
+            origin={recoOrigin}
             refresh={refreshRecommendations.bind(null, recoOrigin)}
-            names={resolveDestinationNames(recoView.items.map((item) => item.destination))}
+            names={{
+              ...resolveDestinationNames([
+                recoOrigin,
+                ...recoView.items.flatMap((item) =>
+                  item.returnFrom ? [item.destination, item.returnFrom] : [item.destination],
+                ),
+              ]),
+            }}
           />
         </Container>
       ) : null}

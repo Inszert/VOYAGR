@@ -264,3 +264,9 @@ Run: production build of this head, suite environment, 2 workers, the eight affe
 
 - `flights.refresh-stale` re-fetches stored home-route rows older than 24 h, oldest first, within the refresh budget and a 20-minute run limit; scheduled every 6 h (FLIGHT_REFRESH_EVERY_HOURS) with jitter; FLIGHT_REFRESH_ENABLED default on in development, off in production. See DECISIONS.md.
 - Tests: `src/jobs/refresh-stale-flights.test.ts` (7). tsc 0, eslint 0, vitest src/worker cache providers db jobs: 63 files, 798 passed.
+
+### 12-hour explicit search window, Popular round-trip words, continuous refresh (2026-11-29)
+
+- `EXPLICIT_SEARCH_MAX_AGE_MS` is 12 hours (owner request). Tests and the DECISIONS.md entry updated.
+- The recommended trips on the home page now say the round trip in words (`RouteWords`): the origin and "back from <airport>" from the stored item's new optional `returnFrom`; older stored lists and unstated offers read "return airport not stated".
+- `flights.refresh-stale` re-lists stale rows after each batch and continues in the same run (one try per row per run) until none are left, the refresh budget is spent, or the 20-minute limit; the 6-hour schedule is unchanged.

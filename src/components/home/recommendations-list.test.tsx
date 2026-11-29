@@ -11,6 +11,7 @@ const item = (destination: string, priceMinor: number) => ({
   returnDate: '2027-02-13',
   carrier: null,
   deepLink: null,
+  returnFrom: destination,
 });
 
 const stale: RecommendationView = {
@@ -75,5 +76,23 @@ describe('RecommendationsList', () => {
       expect(screen.getByRole('status').textContent).toContain('Could not refresh'),
     );
     expect(screen.getByText('OLD')).toBeTruthy();
+  });
+
+  it('says the round trip in words: the origin and the stored return airport', () => {
+    const view: RecommendationView = {
+      ...fresh,
+      items: [
+        { ...item('AYT', 8000), returnFrom: 'AYT' },
+        { ...item('LIS', 9900), returnFrom: null },
+        { ...item('BCN', 7000), returnFrom: undefined },
+      ],
+    };
+    render(<RecommendationsList initial={view} refresh={async () => view} origin="KSC" />);
+    const words = screen.getAllByTestId('route-words').map((node) => node.textContent);
+    expect(words).toEqual([
+      'KSC → AYT · back from AYT',
+      'KSC → LIS · return airport not stated',
+      'KSC → BCN · return airport not stated',
+    ]);
   });
 });

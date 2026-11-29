@@ -311,7 +311,7 @@ The six home airports are KSC (Kosice), BUD (Budapest), BTS (Bratislava), VIE (V
 
 ## Prices are for the time of the search (2026-11-29, owner decision)
 
-- An explicit search (a page search through `liveSearch`, and `loadBestOptions` for the visitor's own search) shows a stored flight offer only if it is at most 1 hour old (`EXPLICIT_SEARCH_MAX_AGE_MS`). An older one triggers one live lookup for those exact dates, inside the page budget and the 6-live-call cap per page view. Background refresh and the Popular right now cards keep the 12-hour window (`FLIGHT_MAX_AGE_MS`).
+- An explicit search (a page search through `liveSearch`, and `loadBestOptions` for the visitor's own search) shows a stored flight offer only if it is at most 12 hours old (`EXPLICIT_SEARCH_MAX_AGE_MS`; the owner first chose 1 hour and then asked for 12 hours). An older one triggers one live lookup for those exact dates, inside the page budget and the 6-live-call cap per page view. Background refresh and the Popular right now cards keep the 12-hour window (`FLIGHT_MAX_AGE_MS`).
 - The choice is the pure `storedOfferChoice(ageMs, maxAgeMs)` in `src/core/freshness.ts` (the caller passes the age; no clock). `KiwiReadPath.lookup(lookup, { maxAgeMs })` takes the window per lookup; the default is unchanged. The page search sets `storedMaxAgeMs` on the dependencies, which the orchestrator passes on the flight query.
 - If the live lookup fails or is cut off by the budget, the stored offers are returned flagged `liveCheckFailed` with `fallbackLabel`, "checked 6 h ago, live check did not finish" (existing `checkedAgoLabel`). On a page search the offer's source reads "Kiwi.com, checked 6 h ago, live check did not finish"; best options carries `coverage.fallbackNote` and adds it to the summary. A stored price is never shown as current.
 - Dates are exact: the storage key holds the departure and return dates, so a stored price for other dates is never read.
@@ -328,3 +328,8 @@ The visitor saves example searches, for example from BUD, KSC, VIE, BTS to anywh
 - Schedule: every `FLIGHT_REFRESH_EVERY_HOURS` (default 6), first run after a random delay of up to a tenth of the interval so restarts do not stack; the dedupe key is the window.
 - Switch: `FLIGHT_REFRESH_ENABLED`. Unset means on in development and off in production and test; setting it true turns it on in production. `DISCOVERY_REFRESH_ENABLED` is unchanged and separate.
 - New repository method `KiwiOffersRepository.listObservedBefore(cutoff)` (memory, Postgres, local file, home-route guard). Read only; nothing is deleted.
+
+## Refresh run keeps going; Popular right now round-trip words (2026-11-29, owner request)
+
+- A `flights.refresh-stale` run no longer reads the stale list once. After each batch it lists the stale rows again (rows not already tried in this run) and continues, until none are left, the refresh budget is spent (one warning line), or the 20-minute run limit is reached. Then it waits for the next 6-hour window.
+- The recommended trips on the home page (the stored recommendation list) now show the same round-trip words as search results: the origin and "back from <airport>", read from the stored item's `returnFrom`. Lists stored before this field existed, and offers that did not state it, read "return airport not stated". The cause of the missing wording: the list item carried no origin or return airport, and the row component printed only the destination and price.

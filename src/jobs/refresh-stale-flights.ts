@@ -12,8 +12,9 @@ import type { Job, JobHandler, QueueDriver } from '@/queue/types';
  * run's time limit is reached. It runs only in the worker and never blocks a page.
  *
  * Every number comes from the stored row and the Kiwi answer; this file decides only which row is
- * next. Age is judged from the clock passed in. One live lookup per row per run: the list is read
- * once at the start, so a row that turns stale meanwhile waits for the next run.
+ * next. Age is judged from the clock passed in. After a batch the stale list is read again and the
+ * run goes on at once, not at the next scheduled window. One live lookup per row per run: a row
+ * already tried is not tried twice, so a row that stays stale cannot loop.
  */
 
 export const REFRESH_STALE_FLIGHTS_JOB = 'flights.refresh-stale' as const;
@@ -71,74 +72,105 @@ function lookupOf(row: KiwiOffersRow): KiwiLookup {
   };
 }
 
+function keyOf(row: KiwiOffersRow): string {
+  return [
+    row.origin,
+    row.destination,
+    row.departureDate,
+    row.returnDate,
+    row.adults,
+    row.currency,
+  ].join('|');
+}
+
 export async function runRefreshStaleFlights(deps: RefreshStaleDeps): Promise<RefreshStaleResult> {
   const now = deps.now ?? Date.now;
   const startedAt = now();
   const limitMs = deps.timeLimitMs ?? REFRESH_RUN_LIMIT_MS;
-  const cutoff: IsoDateTime = new Date(startedAt - STALE_FLIGHT_AGE_MS).toISOString();
-  const day = today(startedAt);
 
-  const rows = (await deps.repositories.kiwiOffers.listObservedBefore(cutoff)).filter(
-    // A trip that has already left is the nightly cleanup's, not worth a live call.
-    (row) => isHomeRoute(row.origin, row.destination) && row.departureDate >= day,
-  );
-
-  if (rows.length === 0) {
-    log.info('no stored flight rows are older than 24 hours; nothing to refresh');
-    return { stale: 0, attempted: 0, refreshed: 0, stopped: 'empty' };
-  }
-
-  const path = deps.readPath();
+  /** Rows already tried in this run: one live lookup per row per run, even if it stays stale. */
+  const tried = new Set<string>();
+  let stale = 0;
   let attempted = 0;
   let refreshed = 0;
   let stopped: RefreshStopReason = 'done';
+  let path: StaleFlightReadPath | undefined;
 
-  for (const row of rows) {
-    if (now() - startedAt >= limitMs) {
-      stopped = 'time-limit';
+  // A batch is one listing of the stale rows. When it is finished the list is read again, and the
+  // run goes on while it holds a row not yet tried, instead of waiting for the next window.
+  for (let batch = 1; ; batch += 1) {
+    const cutoff: IsoDateTime = new Date(now() - STALE_FLIGHT_AGE_MS).toISOString();
+    const day = today(now());
+
+    const rows = (await deps.repositories.kiwiOffers.listObservedBefore(cutoff)).filter(
+      // A trip that has already left is the nightly cleanup's, not worth a live call.
+      (row) =>
+        isHomeRoute(row.origin, row.destination) &&
+        row.departureDate >= day &&
+        !tried.has(keyOf(row)),
+    );
+
+    if (rows.length === 0) {
+      if (batch === 1) {
+        log.info('no stored flight rows are older than 24 hours; nothing to refresh');
+        return { stale: 0, attempted: 0, refreshed: 0, stopped: 'empty' };
+      }
       break;
     }
 
-    attempted += 1;
-    let result: KiwiLookupResult;
-    try {
-      result = await runAsRefresh(() => path.lookup(lookupOf(row)));
-    } catch (error) {
-      log.warn({ err: error }, 'a stored flight row could not be refreshed; going on');
-      continue;
+    stale += rows.length;
+    const readPath = (path ??= deps.readPath());
+
+    for (const row of rows) {
+      if (now() - startedAt >= limitMs) {
+        stopped = 'time-limit';
+        break;
+      }
+
+      tried.add(keyOf(row));
+      attempted += 1;
+      let result: KiwiLookupResult;
+      try {
+        result = await runAsRefresh(() => readPath.lookup(lookupOf(row)));
+      } catch (error) {
+        log.warn({ err: error }, 'a stored flight row could not be refreshed; going on');
+        continue;
+      }
+
+      if (result.status !== 'no_data' && result.source === 'mcp') refreshed += 1;
+
+      const error = result.error;
+      if (error && error.context['budgetSpent'] === 'refresh') {
+        stopped = 'budget';
+        log.warn(
+          {
+            limiter: 'mcp.refresh',
+            callsUsed: attempted - 1,
+            resetInSeconds: error.retryAfterSeconds,
+            resetAt:
+              error.retryAfterSeconds === null
+                ? null
+                : new Date(now() + error.retryAfterSeconds * 1000).toISOString(),
+          },
+          `refresh budget mcp.refresh is spent after ${attempted - 1} calls; stopping the run`,
+        );
+        break;
+      }
     }
 
-    if (result.status !== 'no_data' && result.source === 'mcp') refreshed += 1;
-
-    const error = result.error;
-    if (error && error.context['budgetSpent'] === 'refresh') {
-      stopped = 'budget';
-      log.warn(
-        {
-          limiter: 'mcp.refresh',
-          callsUsed: attempted - 1,
-          resetInSeconds: error.retryAfterSeconds,
-          resetAt:
-            error.retryAfterSeconds === null
-              ? null
-              : new Date(now() + error.retryAfterSeconds * 1000).toISOString(),
-        },
-        `refresh budget mcp.refresh is spent after ${attempted - 1} calls; stopping the run`,
-      );
-      break;
-    }
+    if (stopped !== 'done') break;
   }
 
   if (stopped === 'time-limit') {
     log.info(
-      { stale: rows.length, attempted, refreshed, limitMs },
+      { stale, attempted, refreshed, limitMs },
       'run time limit reached; the rest waits for the next run',
     );
   } else if (stopped === 'done') {
-    log.info({ stale: rows.length, attempted, refreshed }, 'stale flight rows refreshed');
+    log.info({ stale, attempted, refreshed }, 'stale flight rows refreshed; none are left');
   }
 
-  return { stale: rows.length, attempted, refreshed, stopped };
+  return { stale, attempted, refreshed, stopped };
 }
 
 export function createRefreshStaleFlightsHandler(

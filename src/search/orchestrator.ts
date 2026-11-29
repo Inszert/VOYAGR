@@ -120,7 +120,7 @@ export interface SearchDependencies {
   /** Injectable so a test can assert on a duration without a real clock. */
   readonly now?: () => number;
   /**
-   * Set by an explicit page search (one hour): a stored flight offer older than this triggers one
+   * Set by an explicit page search (12 hours): a stored flight offer older than this triggers one
    * live lookup for the same dates. Unset for background work, which keeps the 12-hour window.
    */
   readonly storedMaxAgeMs?: number;

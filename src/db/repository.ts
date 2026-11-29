@@ -842,6 +842,11 @@ export interface RecommendationItem {
   readonly returnDate: IsoDate;
   readonly carrier: string | null;
   readonly deepLink: string | null;
+  /**
+   * Where the way back leaves from, as the offer stated it. Absent on lists stored before this
+   * field existed, and null when the offer did not say: both read as "not stated".
+   */
+  readonly returnFrom?: string | null;
 }
 
 export interface RecommendationListKey {

@@ -170,6 +170,98 @@ describe('runRefreshStaleFlights', () => {
     expect(result.stopped).toBe('time-limit');
   });
 
+  it('keeps going after the first batch when new stale rows exist', async () => {
+    let clock = NOW;
+    const calls: KiwiLookup[] = [];
+    const kiwi = store([['BUD', 'LIS', '2026-12-15', 30]]);
+    const base = kiwi.listObservedBefore.bind(kiwi);
+    let listings = 0;
+    kiwi.listObservedBefore = async (cutoff: string) => {
+      listings += 1;
+      // The second listing finds a row that turned stale while the first batch ran.
+      if (listings >= 2) {
+        const extra = store([['VIE', 'ATH', '2026-12-16', 26]]);
+        return [...(await base(cutoff)), ...(await extra.listObservedBefore(cutoff))];
+      }
+      return base(cutoff);
+    };
+    const result = await runRefreshStaleFlights({
+      repositories: { kiwiOffers: kiwi },
+      now: () => clock,
+      readPath: () => ({
+        lookup: async (l) => {
+          calls.push(l);
+          clock += 60_000;
+          return fresh();
+        },
+      }),
+    });
+    expect(calls.map((c) => c.origin)).toEqual(['BUD', 'VIE']);
+    expect(listings).toBe(3);
+    expect(result).toMatchObject({ stale: 2, attempted: 2, refreshed: 2, stopped: 'done' });
+  });
+
+  it('stops at the budget in a later batch, with one warning', async () => {
+    const kiwi = store([['BUD', 'LIS', '2026-12-15', 30]]);
+    const base = kiwi.listObservedBefore.bind(kiwi);
+    let listings = 0;
+    kiwi.listObservedBefore = async (cutoff: string) => {
+      listings += 1;
+      if (listings >= 2) {
+        const extra = store([
+          ['VIE', 'ATH', '2026-12-16', 28],
+          ['KSC', 'AYT', '2026-12-17', 27],
+        ]);
+        return [...(await base(cutoff)), ...(await extra.listObservedBefore(cutoff))];
+      }
+      return base(cutoff);
+    };
+    let n = 0;
+    const result = await runRefreshStaleFlights({
+      repositories: { kiwiOffers: kiwi },
+      now: () => NOW,
+      readPath: () => ({
+        lookup: async () => {
+          n += 1;
+          return n === 1 ? fresh() : spent();
+        },
+      }),
+    });
+    expect(n).toBe(2);
+    expect(result).toMatchObject({ attempted: 2, stopped: 'budget' });
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops at the time limit between batches', async () => {
+    let clock = NOW;
+    const kiwi = store([['BUD', 'LIS', '2026-12-15', 30]]);
+    const base = kiwi.listObservedBefore.bind(kiwi);
+    let listings = 0;
+    kiwi.listObservedBefore = async (cutoff: string) => {
+      listings += 1;
+      if (listings >= 2) {
+        const extra = store([['VIE', 'ATH', '2026-12-16', 28]]);
+        return [...(await base(cutoff)), ...(await extra.listObservedBefore(cutoff))];
+      }
+      return base(cutoff);
+    };
+    const calls: KiwiLookup[] = [];
+    const result = await runRefreshStaleFlights({
+      repositories: { kiwiOffers: kiwi },
+      timeLimitMs: 20 * 60_000,
+      now: () => clock,
+      readPath: () => ({
+        lookup: async (l) => {
+          calls.push(l);
+          clock += 25 * 60_000;
+          return fresh();
+        },
+      }),
+    });
+    expect(calls).toHaveLength(1);
+    expect(result.stopped).toBe('time-limit');
+  });
+
   it('logs once and builds no read path when nothing is stale', async () => {
     const info = logs.info;
     const readPath = vi.fn();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { format, money } from '@/core/money';
+import { RouteWords } from '@/components/search/route-words';
 import { Skeleton } from '@/components/ui';
 import type { RecommendationView } from '@/search/recommendations';
 
@@ -16,7 +17,7 @@ import type { RecommendationView } from '@/search/recommendations';
  */
 
 export const RECOMMENDATION_ROW_COUNT = 5;
-const ROW_HEIGHT_REM = 3.5;
+const ROW_HEIGHT_REM = 6;
 
 export interface RecommendationsListProps {
   initial: RecommendationView;
@@ -24,9 +25,11 @@ export interface RecommendationsListProps {
   refresh: () => Promise<RecommendationView>;
   /** `IATA code -> name`, when known. */
   names?: Readonly<Record<string, string>>;
+  /** The origin the list was made for; with it each row says the trip in words. */
+  origin?: string;
 }
 
-export function RecommendationsList({ initial, refresh, names }: RecommendationsListProps) {
+export function RecommendationsList({ initial, refresh, names, origin }: RecommendationsListProps) {
   const [view, setView] = useState(initial);
   const [refreshing, setRefreshing] = useState(initial.status !== 'fresh');
   const started = useRef(false);
@@ -74,7 +77,17 @@ export function RecommendationsList({ initial, refresh, names }: Recommendations
             className="border-border flex items-center justify-between rounded-(--radius-card) border px-4"
             style={{ height: `${ROW_HEIGHT_REM - 0.5}rem` }}
           >
-            <span>{names?.[item.destination] ?? item.destination}</span>
+            <span className="flex min-w-0 flex-col">
+              <span>{names?.[item.destination] ?? item.destination}</span>
+              {origin ? (
+                <RouteWords
+                  origin={origin}
+                  destination={item.destination}
+                  returnFrom={item.returnFrom ?? null}
+                  names={names}
+                />
+              ) : null}
+            </span>
             <span className="tabular-nums">
               <span className="text-ink-muted mr-1.5 text-xs">from</span>
               {format(money(item.priceMinor, item.currency))}

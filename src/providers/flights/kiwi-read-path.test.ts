@@ -236,7 +236,7 @@ describe('KiwiReadPath', () => {
     expect(result.error?.code).toBe('RATE_LIMITED');
   });
 
-  describe('explicit search window (one hour)', () => {
+  describe('explicit search window (12 hours)', () => {
     const EXPLICIT = { maxAgeMs: HOUR };
 
     it('returns a 30-minute-old stored offer with no live call', async () => {

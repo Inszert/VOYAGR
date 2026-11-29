@@ -140,6 +140,11 @@ describe('lazy recommendations', () => {
       ['BCN', 8000],
       ['LIS', 9900],
     ]);
+    // The airport the way back leaves from is stored with the line, as the offer stated it.
+    expect(view.items.map((i) => [i.destination, i.returnFrom])).toEqual([
+      ['BCN', 'BCN'],
+      ['LIS', 'LIS'],
+    ]);
     const stored = await repos.recommendationLists.get({
       origin: 'VIE',
       window: '2027-02-01..2027-02-28',

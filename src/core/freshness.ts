@@ -115,10 +115,11 @@ export function weakestFreshness(values: readonly Freshness[]): Freshness {
 export const FLIGHT_MAX_AGE_MS = 12 * 60 * 60_000;
 
 /**
- * An explicit search (the visitor pressed Search) trusts a stored flight price for one hour only.
- * Background refresh and the Popular right now cards keep `FLIGHT_MAX_AGE_MS`.
+ * An explicit search (the visitor pressed Search) trusts a stored flight price for 12 hours (the owner asked for
+ * 12, down from 1). It is the same length as `FLIGHT_MAX_AGE_MS`, kept as its own name so the two
+ * can move apart.
  */
-export const EXPLICIT_SEARCH_MAX_AGE_MS = 60 * 60_000;
+export const EXPLICIT_SEARCH_MAX_AGE_MS = 12 * 60 * 60_000;
 
 /**
  * Whether a stored offer may be shown as is, or one live lookup must be made first. Pure: the
